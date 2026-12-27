@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-require('../prices.js'); require('../core.js'); require('../advisor.js'); require('../pc.js');
+require('../fixtures/prices.js'); require('../core.js'); require('../advisor.js'); require('../pc.js');
 const C = globalThis.Core;
 
 test('모든 부품에 가격과 성능 점수가 있다', () => {
@@ -125,5 +125,8 @@ test('조사한 지 30일이 넘은 시세만 오래됐다고 알린다', () => 
   assert.equal(C.isOld('2026-12-27', at(2026, 12, 1)), false);
   assert.equal(C.isOld(undefined), false);
   assert.equal(C.priceOf(C.part('gpu', 'g3070'), {}).date, C.REF.date);
-  assert.equal(C.priceOf(C.part('gpu', 'g3070'), { g3070: { price: 1, date: '2026-01-02' } }).date, '2026-01-02');
+  // 직접 확인한 값을 먼저 쓰되, 30일이 넘었고 시세표가 더 새것이면 시세표를 쓴다.
+  const mine = date => C.priceOf(C.part('gpu', 'g3070'), { g3070: { price: 1, date } });
+  assert.deepEqual([mine(C.REF.date).real, mine(C.REF.date).won], [true, 1]);
+  assert.deepEqual([mine('2026-01-02').real, mine('2026-01-02').date], [false, C.REF.date]);
 });

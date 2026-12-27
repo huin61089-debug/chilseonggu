@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-require('../prices.js'); require('../core.js'); require('../advisor.js'); require('../pc.js'); require('../find.js');
+require('../fixtures/prices.js'); require('../core.js'); require('../advisor.js'); require('../pc.js'); require('../find.js');
 const C = globalThis.Core;
 const why = (q, title, cat) => C.goodsItem(q, cat).reject(title);
 
@@ -87,7 +87,7 @@ test('찾기: 종류를 알아내고, 예시는 모두 자기 종류로 잡힌�
 
 test('찾기: 최대 가격을 적으면 검색 주소에 들어간다', () => {
   const [d, b, j] = C.searchLinks('아이폰 15', '', C.goodsRange(800000));
-  assert.match(j.url, /maxPrice=800000/); assert.match(decodeURIComponent(b.url), /maxPrice=\["800000"\]/); assert.match(d.url, /only_on_sale/);
+  assert.match(j.url, /maxPrice=800000/); assert.match(decodeURIComponent(b.url), /maxPrice=\["800000"\]/); assert.match(d.url, /only_on_sale=true&price=1000__800000$/);
   assert.equal(C.goodsRange(0), null);
 });
 

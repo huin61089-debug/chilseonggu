@@ -175,7 +175,8 @@
   function priceOf(p, market) {
     if (!p || p.none) return { ...band(0), real: true };
     const m = market && market[p.id];
-    if (m) return { ...band(m.price), real: true, date: m.date };
+    // 직접 확인한 값이 오래됐고 그 뒤에 시세표를 새로 조사했으면 시세표를 쓴다.
+    if (m && !(isOld(m.date) && REF.date > m.date)) return { ...band(m.price), real: true, date: m.date };
     return { ...band(Math.round((p.man || REF.man[p.id] || 0) * 10) * 1000, !!p.man || REF.guess.includes(p.id)), real: false, date: REF.date };
   }
 
@@ -368,7 +369,11 @@
   const grade = (r, [low, high] = edges()) => r <= RISKY ? 'risky' : r <= low ? 'deal' : r <= high ? 'fair' : 'high';
   const percent = r => Math.round((1 - r) * 100);
   // 꿀매물로 볼 가격 범위. 너무 싼 것은 사기나 부속품이 많아 아래쪽도 막는다.
-  const dealRange = (mid, guess) => ({ min: Math.ceil(mid * RISKY / 1000) * 1000, max: Math.floor(mid * edges(guess)[0] / 1000) * 1000 });
+  // cap은 사용자가 적은 최대 가격. 꿀매물 가격보다 낮으면 그 가격까지만 찾는다.
+  function dealRange(mid, guess, cap) {
+    const max = Math.floor(mid * edges(guess)[0] / 1000) * 1000, min = Math.ceil(mid * RISKY / 1000) * 1000;
+    return cap > 0 && cap < max ? { min: cap > min ? min : 1000, max: cap } : { min, max };
+  }
 
   function judge(items, known) {
     const good = items.filter(i => !i.why), enough = good.length >= MIN_COUNT, saved = !enough && !!known;
@@ -416,11 +421,11 @@
   }
 
   // ── 검색 주소 ─────────────────────────────────────────────
-  // range를 주면 꿀매물 가격만, 최신순으로 연다. 당근은 가격 조건 주소를 확인하지 못해 넣지 않았다.
+  // range를 주면 그 가격 안의 매물만, 최신순으로 연다. 당근의 price=최저__최고는 공개된 코드에서 찾은 것이고 직접 열어 보지는 않았다.
   function searchLinks(q, town, range) {
     const e = encodeURIComponent(q), list = v => encodeURIComponent(JSON.stringify([String(v)]));
     return [
-      { name: '당근', url: `https://www.daangn.com/kr/buy-sell/?${town ? `in=${encodeURIComponent(town)}&` : ''}search=${e}${range ? '&only_on_sale=true' : ''}` },
+      { name: '당근', url: `https://www.daangn.com/kr/buy-sell/?${town ? `in=${encodeURIComponent(town)}&` : ''}search=${e}${range ? `&only_on_sale=true&price=${range.min}__${range.max}` : ''}` },
       { name: '번개장터', url: `https://m.bunjang.co.kr/keywords/${e}${range ? `?sort=${list('latest')}&minPrice=${list(range.min)}&maxPrice=${list(range.max)}` : ''}` },
       { name: '중고나라', url: `https://web.joongna.com/search/${e}${range ? `?sort=RECENT_SORT&minPrice=${range.min}&maxPrice=${range.max}` : ''}` },
     ];

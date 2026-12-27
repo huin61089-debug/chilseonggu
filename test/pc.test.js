@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-require('../prices.js'); require('../core.js'); require('../advisor.js'); require('../pc.js');
+require('../fixtures/prices.js'); require('../core.js'); require('../advisor.js'); require('../pc.js');
 const C = globalThis.Core;
 const row = (r, slot) => r.rows.filter(x => x.slot === slot).map(x => x.name);
 

@@ -1,7 +1,7 @@
 // 실행: node --test
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-require('../prices.js');
+require('../fixtures/prices.js');
 require('../core.js');
 require('../advisor.js');
 const C = globalThis.Core;
@@ -241,7 +241,11 @@ test('붙여넣은 매물이 적으면 저장해 둔 시세로 비교한다', ()
 test('꿀매물 검색 주소에 가격과 최신순이 들어간다', () => {
   assert.deepEqual(C.dealRange(355000), { min: 213000, max: 312000 });
   const [d, b, j] = C.searchLinks('RTX 3060 Ti', '', C.dealRange(355000)).map(l => decodeURIComponent(l.url));
-  assert.ok(d.endsWith('search=RTX 3060 Ti&only_on_sale=true'));
+  assert.ok(d.endsWith('search=RTX 3060 Ti&only_on_sale=true&price=213000__312000'));
   assert.ok(b.endsWith('/keywords/RTX 3060 Ti?sort=["latest"]&minPrice=["213000"]&maxPrice=["312000"]'));
   assert.ok(j.endsWith('?sort=RECENT_SORT&minPrice=213000&maxPrice=312000'));
+  for (const l of C.searchLinks('RTX 3060 Ti', '')) assert.doesNotMatch(l.url, /price/i);
+  assert.deepEqual(C.dealRange(355000, false, 250000), { min: 213000, max: 250000 });
+  assert.deepEqual(C.dealRange(355000, false, 200000), { min: 1000, max: 200000 });
+  assert.deepEqual(C.dealRange(355000, false, 900000), { min: 213000, max: 312000 });
 });
