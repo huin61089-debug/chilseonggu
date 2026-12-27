@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-require('../prices.js'); require('../core.js'); require('../advisor.js');
+require('../prices.js'); require('../core.js'); require('../advisor.js'); require('../pc.js');
 const C = globalThis.Core;
 
 test('모든 부품에 가격과 성능 점수가 있다', () => {
@@ -85,4 +85,45 @@ test('갈아타기는 지금보다 낮은 부품을 권하지 않는다', () => 
       }
     }
   }
+});
+
+test('시세는 범위로 주고, 짐작한 어림값은 더 넓게 잡는다', () => {
+  const band = id => { const r = C.priceOf(C.PARTS.cpu.find(p => p.id === id), {}); return [r.low, r.won, r.high, r.guess]; };
+  assert.deepEqual(band('r5600'), [123200, 140000, 151200, false]);
+  assert.deepEqual(band('i13400f'), [112000, 140000, 168000, true]);
+  assert.deepEqual([C.priceOf(C.part('gpu', 'none')).low, C.priceOf(null).high], [0, 0]);
+  assert.deepEqual([C.roundSpan(123200, 151200), C.roundSpan(12000, 18000), C.roundSpan(1364000, 1674000)], [[120000, 150000], [12000, 18000], [1350000, 1650000]]);
+});
+
+test('범위의 합은 부품 범위를 더한 값이다', () => {
+  const a = C.recommend(C.needFor(['pubg'], 1), {}), all = Object.keys(C.PARTS).map(s => C.priceOf(C.part(s, a.ids[s]), {}));
+  assert.equal(a.low, all.reduce((n, p) => n + p.low, 0));
+  assert.ok(a.low < a.sum && a.sum < a.high);
+  const b = C.budgetPlan(800000, a.ids, {}, {});
+  assert.deepEqual([b.need, b.needLow, b.needHigh], [a.sum, a.low, a.high]);
+  const p = C.upgrade({ cpu: 'r5600', board: 'b550', ram: 'ddr4-16', gpu: 'g1060', psu: 'p650' }, C.needFor(['pubg'], 1), {});
+  assert.deepEqual([p.low, p.high], [p.buyLow - p.sellHigh, p.buyHigh - p.sellLow]);
+  assert.ok(p.low < p.net && p.net < p.high);
+});
+
+test('판정은 화면에 보이는 범위와 어긋나지 않는다', () => {
+  const ids = C.PRESETS.find(p => p.id === 'fhd').parts, tag = (t, m = {}) => C.quickCheck(t, ids, m).tag;
+  assert.deepEqual(['라이젠 5600 CPU 12만원', '라이젠 5600 CPU 13만원', '라이젠 5600 CPU 16만원'].map(t => tag(t)), ['deal', 'fair', 'high']);
+  assert.deepEqual(['i5-13400F CPU 11만원', 'i5-13400F CPU 12만원', 'i5-13400F CPU 16만원', 'i5-13400F CPU 17만원'].map(t => tag(t)), ['deal', 'fair', 'fair', 'high']);
+  assert.equal(C.dealRange(140000, true).max, 112000);
+  const pc = n => C.checkPC(`라이젠 5600X RTX 3070 16GB 1TB 게이밍 PC ${n / 10000}만원`, {}), base = pc(750000);
+  assert.equal(base.low, base.rows.reduce((n, x) => n + x.low, 0));
+  assert.deepEqual([base.low - 10000, base.low + 10000, base.high - 10000, base.high + 10000].map(n => pc(Math.round(n / 1000) * 1000).tag), ['deal', 'fair', 'fair', 'high']);
+});
+
+test('조사한 지 30일이 넘은 시세만 오래됐다고 알린다', () => {
+  const at = (y, m, d, h = 12) => new Date(y, m - 1, d, h);
+  assert.equal(C.daysOld('2026-12-27', at(2026, 12, 27, 23)), 0);
+  assert.equal(C.isOld('2026-12-27', at(2027, 1, 26)), false);
+  assert.equal(C.isOld('2026-12-27', at(2027, 1, 27, 0)), true);
+  assert.equal(C.daysOld('2026-12-27', at(2027, 1, 27, 0)), 31);
+  assert.equal(C.isOld('2026-12-27', at(2026, 12, 1)), false);
+  assert.equal(C.isOld(undefined), false);
+  assert.equal(C.priceOf(C.part('gpu', 'g3070'), {}).date, C.REF.date);
+  assert.equal(C.priceOf(C.part('gpu', 'g3070'), { g3070: { price: 1, date: '2026-01-02' } }).date, '2026-01-02');
 });

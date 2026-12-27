@@ -93,34 +93,34 @@
     if (!cpu) return { pc: true, noCpu: true, name: (text.match(C.CPU_NAME) || [''])[0], price, flags, url };
 
     const rows = [], notes = [], cap = capacities(text, gpu);
-    const add = (slot, name, won, given) => rows.push({ slot, name, won, given });
-    const won = p => priceOf(p, market).won;
-    add('cpu', cpu.name, won(cpu), true);
-    if (gpu) add('gpu', gpu.name, won(gpu), true);
+    const add = (slot, name, { won, low, high, date }, given) => rows.push({ slot, name, won, low, high, date, given });
+    const ref = p => priceOf(p, market), won = p => ref(p).won;
+    add('cpu', cpu.name, ref(cpu), true);
+    if (gpu) add('gpu', gpu.name, ref(gpu), true);
     else if (!cpu.igpu) notes.push('그래픽카드 이름을 찾지 못했습니다. 판매자에게 물어보세요.');
 
     const said = findIn(PARTS.board, text), socket = PARTS.board.filter(b => b.socket === cpu.socket), modern = socket.filter(b => !b.old && !(b.no || []).includes(cpu.gen)), fits = modern.length ? modern : socket;
     const type = (text.replace(/gddr/gi, '').match(/ddr\s*-?([45])/i) || [])[1];
     const board = (said && said.socket === cpu.socket && said) || fits.filter(b => !type || b.ram === `DDR${type}`).sort((a, b) => won(a) - won(b))[0] || fits[0];
-    if (board) add('board', board === said ? board.name : `${board.chip} 이상`, won(board), board === said);
+    if (board) add('board', board === said ? board.name : `${board.chip} 이상`, ref(board), board === said);
 
     const kind = type ? `DDR${type}` : board ? board.ram : 'DDR4', gb = cap.ram || 16;
-    const unit = g => { const r = PARTS.ram.find(x => x.type === kind && x.gb === g); return r ? won(r) : 0; };
-    add('ram', `${kind} ${gb}GB`, unit(gb) || Math.round(unit(gb < 16 ? 16 : 32) * gb / (gb < 16 ? 16 : 32)), !!cap.ram);
+    const ram = g => PARTS.ram.find(x => x.type === kind && x.gb === g), base = gb < 16 ? 16 : 32; // 목록에 없는 용량은 가까운 용량 값으로 짐작한다
+    add('ram', `${kind} ${gb}GB`, ram(gb) ? ref(ram(gb)) : { ...C.band(Math.round(won(ram(base)) * gb / base), true), date: ref(ram(base)).date }, !!cap.ram);
 
     const disks = cap.ssd.length ? cap.ssd : cap.hdd ? [] : [500];
-    disks.forEach(s => add('ssd', `SSD ${s >= 1000 ? `${s / 1000}TB` : `${s}GB`}`, SSD_ID[s] ? won(part('ssd', SSD_ID[s])) : SSD_MAN[s] * 10000, cap.ssd.length > 0));
+    disks.forEach(s => add('ssd', `SSD ${s >= 1000 ? `${s / 1000}TB` : `${s}GB`}`, SSD_ID[s] ? ref(part('ssd', SSD_ID[s])) : { ...C.band(SSD_MAN[s] * 10000, true), date: C.REF.date }, cap.ssd.length > 0));
     const watt = C.needWatt(cpu, gpu || { w: 0, psu: 0 }), psuSaid = findIn(PARTS.psu, text), psu = psuSaid || PARTS.psu.find(p => p.w >= watt) || PARTS.psu[PARTS.psu.length - 1];
-    add('psu', psuSaid ? psu.name : `${psu.w}W 파워`, won(psu), !!psuSaid);
-    add('case', '케이스', won(part('case', 'matx')), false);
+    add('psu', psuSaid ? psu.name : `${psu.w}W 파워`, ref(psu), !!psuSaid);
+    add('case', '케이스', ref(part('case', 'matx')), false);
 
     if (psuSaid && psuSaid.w < watt) notes.push(`파워가 ${psuSaid.w}W라 조금 모자랄 수 있습니다. 이 사양에는 ${watt}W를 권합니다.`);
     if (cap.hdd) notes.push('하드디스크 값은 넣지 않았습니다.');
     if (/모니터|키보드|마우스/.test(text)) notes.push('모니터, 키보드, 마우스 값은 넣지 않았습니다.');
-    const sum = rows.reduce((n, r) => n + r.won, 0), r = price / sum;
+    const all = k => rows.reduce((n, r) => n + r[k], 0), sum = all('won'), low = all('low'), high = all('high'), r = price / sum;
     const ids = PARTS.cpu.includes(cpu) && !cpu.old && (!gpu || (PARTS.gpu.includes(gpu) && !gpu.old)) && board && !board.old
       ? { cpu: cpu.id, board: board.id, ram: `${kind.toLowerCase()}-${gb >= 32 ? 32 : 16}`, gpu: gpu ? gpu.id : 'none', ssd: disks.some(s => s >= 2000) ? 's2000' : disks.some(s => s >= 1000) ? 's1000' : 's500', psu: psu.w >= watt ? psu.id : PARTS.psu.find(p => p.w >= watt).id, case: 'atx', cooler: cpu.box ? 'stock' : 'tower' } : null;
-    return { pc: true, price, rows, sum, notes, flags, url, ids, guessed: rows.filter(x => !x.given && x.slot !== 'case').length, tag: price ? C.grade(r) : '', diff: price ? C.percent(r) : 0, gap: sum - price };
+    return { pc: true, price, rows, sum, low, high, notes, flags, url, ids, guessed: rows.filter(x => !x.given && x.slot !== 'case').length, tag: price ? C.grade(r, [low / sum, high / sum]) : '', diff: price ? C.percent(r) : 0, gap: sum - price };
   }
 
   // ── 사기 조회 ─────────────────────────────────────────────

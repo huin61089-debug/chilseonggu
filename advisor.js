@@ -83,11 +83,10 @@
     return { ids, size: 'mATX', ...total(ids, market) };
   }
 
-  // 어림값이 섞이면 앞뒤 15%를 범위로 보여 준다.
+  // 부품마다 적당한 가격 범위를 더한다.
   function total(ids, market) {
-    let sum = 0, loose = 0;
-    for (const slot of Object.keys(PARTS)) { const p = priceOf(part(slot, ids[slot]), market); sum += p.won; if (!p.real) loose += p.won; }
-    return { sum, low: sum - loose * 0.15, high: sum + loose * 0.15, exact: loose === 0 };
+    const all = Object.keys(PARTS).map(slot => priceOf(part(slot, ids[slot]), market)), add = k => all.reduce((n, p) => n + p[k], 0);
+    return { sum: add('won'), low: add('low'), high: add('high') };
   }
 
   // ── 갈아타기 ──────────────────────────────────────────────
@@ -133,17 +132,21 @@
     if (psu && psu.w < watt) psu = pickPsu(c, g, market);
     if (!mine.psu) notes.push(`파워 용량을 모릅니다. 옆면 라벨에서 ${watt}W 이상인지 꼭 확인하세요. 모자라면 파워도 바꿔야 합니다.`);
 
+    const change = (slot, from, to) => {
+      const b = priceOf(to, market), s = priceOf(from, market), sold = n => Math.round(n * SELL / 1000) * 1000;
+      return { slot, from, to, buy: b.won, buyLow: b.low, buyHigh: b.high, sell: sold(s.won), sellLow: sold(s.low), sellHigh: sold(s.high) };
+    };
     const to = { cpu: c, board: b, ram: r, gpu: g, psu }, changes = [], keep = [];
     for (const slot of Object.keys(to)) {
       if (!to[slot] || to[slot] === mine[slot]) { if (to[slot] && !to[slot].none) keep.push({ slot, part: to[slot] }); continue; }
       const from = mine[slot] && !mine[slot].none ? mine[slot] : null;
-      changes.push({ slot, from, to: to[slot], buy: won(to[slot]), sell: from ? Math.round(won(from) * SELL / 1000) * 1000 : 0 });
+      changes.push(change(slot, from, to[slot]));
     }
-    if (cooler) changes.push({ slot: 'cooler', from: null, to: cooler, buy: won(cooler), sell: 0 });
+    if (cooler) changes.push(change('cooler', null, cooler));
     if (c !== mine.cpu && b === mine.board && (b.bios || []).includes(c.gen)) notes.push('CPU를 바꾸기 전에, 지금 CPU가 꽂힌 상태에서 메인보드 BIOS를 먼저 업데이트하세요.');
     if (hasGpu && g !== mine.gpu) notes.push('새 그래픽카드가 지금 케이스에 들어가는지 길이를 재 보세요.');
-    const buy = changes.reduce((n, x) => n + x.buy, 0), sell = changes.reduce((n, x) => n + x.sell, 0);
-    return { changes, keep, notes, buy, sell, net: buy - sell, watt };
+    const sum = Object.fromEntries(['buy', 'buyLow', 'buyHigh', 'sell', 'sellLow', 'sellHigh'].map(k => [k, changes.reduce((n, x) => n + x[k], 0)]));
+    return { changes, keep, notes, ...sum, net: sum.buy - sum.sell, low: sum.buyLow - sum.sellHigh, high: sum.buyHigh - sum.sellLow, watt }; // 싸게 사고 비싸게 팔 때 ~ 비싸게 사고 싸게 팔 때
   }
 
   // 윈도우 '시스템 정보' 글에서 부품을 알아낸다.

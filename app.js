@@ -7,7 +7,7 @@
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const safeUrl = u => /^https?:\/\//i.test(u || '') ? u : '';
   const won = n => Math.abs(n) >= 10000 ? `${(Math.round(n / 1000) / 10).toLocaleString('ko-KR')}만\u00a0원` : `${n.toLocaleString('ko-KR')}원`;
-  const man = n => `${Math.round(n / 10000).toLocaleString('ko-KR')}만`;
+  const span = (low, high) => { const [a, b] = C.roundSpan(low, high); return a === b ? won(b) : `${a < 10000 ? won(a) : won(a).replace(/\u00a0원$/, '')}\u2060~\u2060${won(b)}`; }; // \u2060은 물결표에서 줄이 갈라지지 않게 한다
   const slotOf = id => C.SLOTS.find(s => s.id === id);
   const partOf = slot => C.part(slot, S.ids[slot]);
   const price = p => C.priceOf(p, S.market);
@@ -74,8 +74,9 @@
     $('headline').textContent = all ? '칠성구를 모두 모았습니다' : have === 7 ? '구슬 7개를 모두 찾았습니다' : have ? `구슬 7개 중 ${have}개를 찾았습니다` : '구슬 7개를 모으면 PC가 완성됩니다';
     $('subline').textContent = plan.left < 0 ? `고른 매물이 예산보다 ${won(-plan.left)} 많습니다.`
       : !plan.need ? `모두 ${won(plan.spent)}입니다. 예산에서 ${won(plan.left)} 남았습니다.`
-        : plan.need > plan.left ? `남은 부품이 약 ${won(plan.need)}이라, 남은 예산 ${won(plan.left)}으로는 ${won(plan.need - plan.left)}쯤 모자랍니다.`
-          : `남은 부품은 약 ${won(plan.need)}, 남은 예산은 ${won(plan.left)}입니다.`;
+        : plan.needLow - plan.left >= 10000 ? `남은 부품이 약 ${span(plan.needLow, plan.needHigh)}이라, 남은 예산 ${won(plan.left)}으로는 ${span(plan.needLow - plan.left, plan.needHigh - plan.left)}쯤 모자랍니다.`
+          : plan.needHigh > plan.left ? `남은 부품이 약 ${span(plan.needLow, plan.needHigh)}이라, 남은 예산 ${won(plan.left)}으로는 조금 모자랄 수 있습니다.`
+            : `남은 부품은 약 ${span(plan.needLow, plan.needHigh)}, 남은 예산은 ${won(plan.left)}입니다.`;
     const lift = [16, 7, 2, 0, 2, 7, 16];
     $('orbs').innerHTML = main.map((s, i) => { const st = stateOf(s.id); return `<button type="button" class="ball ${st} ${popped === s.id ? 'pop' : ''}" style="--y:${lift[i]}px; --n:${i}" data-open="${s.id}" aria-label="${s.label}, ${{ empty: '찾는 중', pick: '찜', full: '모음' }[st]}">${st === 'full' ? gem(orb(s.id)) : orb(s.id)}<span>${s.short}</span></button>`; }).join('');
     popped = '';
@@ -98,7 +99,14 @@
   const need = () => C.needFor(S.uses, S.level);
   const useNames = () => C.USES.filter(u => S.uses.includes(u.id)).map(u => u.name).join(', ');
   const source = r => r.real ? '확인한 시세' : r.guess ? '어림값' : '국내 시세';
-  const priceLabel = p => { const r = price(p); return `${won(r.won)}<small>${source(r)}</small>`; };
+  // 조사한 지 30일이 넘은 시세는 며칠 전 값인지 적는다.
+  const origin = r => {
+    if (!C.isOld(r.date)) return `<small>${source(r)}</small>`;
+    const days = `${C.daysOld(r.date)}일 전`;
+    return `<small class="old">${r.real ? `${days} 확인` : r.guess ? `어림값, ${days}` : `${days} 시세`}</small>`;
+  };
+  const oldNote = date => C.isOld(date) ? ` <b class="old">${C.daysOld(date)}일이 지나 지금 가격과 다를 수 있습니다.</b>` : '';
+  const priceLabel = p => { const r = price(p); return `${span(r.low, r.high)}${origin(r)}`; };
 
   let advice = null, plan = null;
   function renderAsk() {
@@ -107,7 +115,7 @@
     if (!advice) { $('ask-result').innerHTML = '<h2>조건에 맞는 구성을 찾지 못했습니다</h2><p class="note">수준을 한 단계 낮춰 보세요.</p>'; return; }
     const p = s => C.part(s, advice.ids[s]), whole = `${p('cpu').q.replace(/ CPU$/, '')} ${p('gpu').none ? '' : p('gpu').name} 본체`.replace(/\s+/g, ' ');
     $('ask-result').innerHTML = `<p class="note">${esc(useNames())}</p>
-      <p class="sum">${advice.exact ? `약 ${man(advice.sum)} 원` : `약 ${man(advice.low)}~${man(advice.high)} 원`}</p>
+      <p class="sum">약 ${span(advice.low, advice.high)}</p>
       <p class="note">중고 부품을 하나씩 모았을 때 드는 돈입니다. 모니터, 키보드, 윈도우 값은 뺐습니다.</p>
       <ul class="parts">${C.SLOTS.filter(s => !p(s.id).none).map(s => `<li>${orbSvg(numberOf(s.id), 'full')}<span><b>${esc(p(s.id).name)}</b><small>${s.label}. ${C.PLAIN[s.id]}</small></span><span class="won">${priceLabel(p(s.id))}</span></li>`).join('')}</ul>
       <div class="stack"><button type="button" class="btn go wide" data-apply>이 구성으로 모으기</button><a class="btn plain" href="#swap">지금 PC에서 갈아타기</a></div>
@@ -131,9 +139,9 @@
     if (!plan) { box.innerHTML = '<h2>맞는 방법을 찾지 못했습니다</h2><p class="note">수준을 한 단계 낮춰 보세요.</p>'; return; }
     const notes = plan.notes.map(n => `<li class="warn">${esc(n)}</li>`).join('');
     if (!plan.changes.length) { box.innerHTML = `<p class="note">${esc(useNames())}</p><p class="sum">바꾸지 않아도 됩니다</p><p>지금 PC로 충분합니다. 돈을 아끼세요.</p>`; return; }
-    box.innerHTML = `<p class="note">${esc(useNames())}</p><p class="sum">${plan.net > 0 ? `약 ${man(plan.net)} 원이면 됩니다` : '추가로 드는 돈이 거의 없습니다'}</p>
-      <dl class="count"><div><dt>새로 사는 값</dt><dd>${won(plan.buy)}</dd></div><div><dt>쓰던 부품 파는 값</dt><dd>${won(plan.sell)}</dd></div></dl>
-      <ul class="parts">${plan.changes.map(c => `<li>${orbSvg(numberOf(c.slot), 'full')}<span><small>${slotOf(c.slot).label}${c.from ? `, 지금은 ${esc(c.from.name)}` : ''}</small><b>${esc(c.to.name)}</b></span><span class="won">${won(c.buy)}${c.sell ? `<small>팔면 ${won(c.sell)}</small>` : ''}</span></li>`).join('')}</ul>
+    box.innerHTML = `<p class="note">${esc(useNames())}</p><p class="sum">${plan.net <= 0 ? '추가로 드는 돈이 거의 없습니다' : plan.low > 0 ? `약 ${span(plan.low, plan.high)}이면 됩니다` : `많아야 약 ${won(C.roundSpan(0, plan.high)[1])}입니다`}</p>
+      <dl class="count"><div><dt>새로 사는 값</dt><dd>${span(plan.buyLow, plan.buyHigh)}</dd></div><div><dt>쓰던 부품 파는 값</dt><dd>${span(plan.sellLow, plan.sellHigh)}</dd></div></dl>
+      <ul class="parts">${plan.changes.map(c => `<li>${orbSvg(numberOf(c.slot), 'full')}<span><small>${slotOf(c.slot).label}${c.from ? `, 지금은 ${esc(c.from.name)}` : ''}</small><b>${esc(c.to.name)}</b></span><span class="won">${span(c.buyLow, c.buyHigh)}${C.isOld(price(c.to).date) ? origin(price(c.to)) : ''}${c.sell ? `<small>팔면 ${span(c.sellLow, c.sellHigh)}</small>` : ''}</span></li>`).join('')}</ul>
       ${plan.keep.length ? `<p class="note">그대로 쓰는 것: ${plan.keep.map(k => esc(k.part.name)).join(', ')}. 저장장치와 케이스도 그대로 씁니다.</p>` : ''}
       ${notes ? `<div class="fit"><ul>${notes}</ul></div>` : ''}
       <div class="stack"><button type="button" class="btn go wide" data-apply-swap>바꿀 부품만 모으기</button></div>`;
@@ -151,10 +159,10 @@
     const flags = r.flags.length ? `<ul>${r.flags.map(f => `<li>${f}</li>`).join('')}</ul>` : '';
     if (r.why) { box.innerHTML = `<div class="verdict"><h3>${WHY[r.why] || '비교할 수 없는 글입니다'}</h3><p>${esc(r.part.name)} 하나만 정상으로 파는 글이 아니라서 시세와 비교하지 않았습니다.</p>${flags}</div>`; return; }
     if (!r.price) { box.innerHTML = `<div class="verdict"><h3>가격도 알려 주세요</h3><p>${esc(r.part.name)} 글로 보입니다. 25만원처럼 가격을 함께 적어 주세요.</p>${flags}</div>`; return; }
-    const diff = Math.abs(r.diff) < 1 ? '시세와 같습니다' : `시세보다 ${Math.abs(r.diff)}% ${r.diff > 0 ? '쌉니다' : '비쌉니다'}`;
+    const diff = Math.abs(r.diff) < 1 ? '시세 중간값과 같습니다' : `시세 중간값보다 ${Math.abs(r.diff)}% ${r.diff > 0 ? '쌉니다' : '비쌉니다'}`;
     const mine = S.ids[r.slot] === r.part.id;
     box.innerHTML = `<div class="verdict ${r.tag}"><h3>${VERDICT[r.tag]}</h3><p>${esc(r.part.name)}, ${won(r.price)}. ${diff}.</p>
-      <p class="note">비교한 시세는 ${won(r.known.price)}입니다. ${r.known.real ? '직접 확인한 값입니다.' : r.known.guess ? '어림값이라 실제와 다를 수 있습니다.' : `${C.REF.date} 국내 중고 시세입니다.`}</p>${flags}
+      <p class="note">적당한 가격은 ${span(r.known.low, r.known.high)}, 중간값은 ${won(r.known.price)}입니다. ${r.known.real ? '직접 확인한 시세입니다.' : r.known.guess ? '비슷한 제품으로 짐작한 어림값이라 실제와 다를 수 있습니다.' : `${C.REF.date}에 조사한 국내 중고 시세입니다.`}${oldNote(r.known.date)}</p>${flags}
       <button type="button" class="btn" data-quick-pick>${mine ? '찜하기' : `${slotOf(r.slot).label}${r.slot === 'ram' ? '을' : '를'} 이 제품으로 바꾸고 찜하기`}</button></div>`;
   }
 
@@ -163,10 +171,10 @@
     const flags = [...r.flags, ...(r.notes || [])], list = flags.length ? `<ul>${flags.map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : '';
     if (r.laptop) return '<div class="verdict"><h3>노트북은 비교할 수 없습니다</h3><p>부품을 나눠 팔지 않아 부품값과 견줄 수 없습니다.</p></div>';
     if (r.noCpu) return `<div class="verdict"><h3>${r.name ? '아직 모르는 CPU입니다' : 'CPU 이름을 찾지 못했습니다'}</h3><p>${r.name ? `${esc(r.name)}은 너무 오래됐거나 목록에 없는 제품입니다.` : '라이젠 5600, i5-12400F처럼 CPU 이름이 든 내용까지 붙여넣어 주세요.'}</p>${list}</div>`;
-    const rows = r.rows.map(x => `<li><span><b>${esc(x.name)}</b><small>${slotOf(x.slot).label}${x.given ? '' : ', 글에 없어 짐작함'}</small></span><span class="won">${won(x.won)}</span></li>`).join('');
+    const rows = r.rows.map(x => `<li><span><b>${esc(x.name)}</b><small>${slotOf(x.slot).label}${x.given ? '' : ', 글에 없어 짐작함'}</small></span><span class="won">${span(x.low, x.high)}</span></li>`).join('');
     const head = !r.price ? '<h3>가격도 알려 주세요</h3><p>70만원처럼 본체 가격을 함께 붙여넣으면 비교해 드립니다.</p>'
-      : `<h3>${PC_VERDICT[r.tag]}</h3><p>본체는 ${won(r.price)}, 부품을 하나씩 사면 약 ${won(r.sum)}입니다. ${Math.abs(r.diff) < 1 ? '차이가 거의 없습니다.' : `본체가 ${won(Math.abs(r.gap))} ${r.gap > 0 ? '쌉니다' : '비쌉니다'}.`}</p>`;
-    return `<div class="verdict ${r.tag}">${head}<ul class="parts">${rows}<li class="total"><span>부품값 합계</span><span class="won">${won(r.sum)}</span></li></ul>
+      : `<h3>${PC_VERDICT[r.tag]}</h3><p>본체는 ${won(r.price)}, 부품을 하나씩 사면 약 ${span(r.low, r.high)}입니다. ${Math.abs(r.diff) < 1 ? '중간값과 거의 같습니다.' : `본체가 중간값보다 ${won(Math.abs(r.gap))} ${r.gap > 0 ? '쌉니다' : '비쌉니다'}.`}</p>`;
+    return `<div class="verdict ${r.tag}">${head}<ul class="parts">${rows}<li class="total"><span>부품값 합계</span><span class="won">${span(r.low, r.high)}</span></li></ul>${r.rows.some(x => C.isOld(x.date)) ? '<p class="note"><b class="old">부품 시세가 오래돼 지금 가격과 다를 수 있습니다.</b></p>' : ''}
       ${r.guessed > 2 ? '<p class="note">글에 없는 부품이 많습니다. 판매자에게 메인보드, 램, SSD, 파워를 물어보고 다시 비교하세요.</p>' : ''}${list}
       ${r.ids && r.tag !== 'deal' ? '<button type="button" class="btn" data-pc-build>같은 사양을 부품으로 모으기</button>' : ''}</div>`;
   }
@@ -187,9 +195,9 @@
     const dots = slots.map(s => { const a = (numberOf(s.id) * 51 - 70) * Math.PI / 180, d = 34 + (numberOf(s.id) * 17) % 44; return `<circle cx="${(100 + d * Math.cos(a)).toFixed(1)}" cy="${(100 + d * Math.sin(a)).toFixed(1)}" r="6" fill="#ffb13d"/>`; }).join('');
     $('radar').innerHTML = `<h2 id="radar-title">꿀매물 레이더</h2><p class="note">${slots.length ? `아직 못 모은 부품 ${slots.length}개를 찾습니다. 누르면 꿀매물 가격만 최신순으로 열립니다.` : '찾을 부품이 없습니다. 모두 모았습니다.'}</p>
       <svg class="dish" viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="96" fill="#0f4a33" stroke="#7fe0ae" stroke-width="3"/><g fill="none" stroke="#7fe0ae" stroke-opacity=".45"><circle cx="100" cy="100" r="64"/><circle cx="100" cy="100" r="32"/><path d="M100 4v192M4 100h192"/></g><path class="sweep" d="M100 100V6a94 94 0 0 1 66 28z" fill="#9dffc9" fill-opacity=".3"/>${dots}</svg>
-      <ul>${slots.map(s => { const p = partOf(s.id), r = price(p), range = C.dealRange(r.won); return `<li><div class="top"><b>${esc(p.name)}</b><span>${won(range.max)} 이하</span></div>
+      <ul>${slots.map(s => { const p = partOf(s.id), r = price(p), range = C.dealRange(r.won, r.guess); return `<li><div class="top"><b>${esc(p.name)}</b><span>${won(range.max)} 이하${C.isOld(r.date) ? origin(r) : ''}</span></div>
         <div class="shops">${shopLinks(p.q, range)}<button type="button" data-copy="${esc(p.q.replace(/ (CPU|메인보드|램)$/, ''))}">검색어 복사</button></div></li>`; }).join('')}</ul>
-      <p class="note">당근은 가격을 미리 정할 수 없어 전체가 열립니다. 시세보다 12% 이상 싼 가격을 꿀매물로 봅니다.</p>`;
+      <p class="note">당근은 가격을 미리 정할 수 없어 전체가 열립니다. 시세보다 12% 이상 싼 가격을 꿀매물로 봅니다. 어림값은 20%입니다.</p>`;
   }
 
   // ── 홈과 카테고리 ─────────────────────────────────────────
@@ -207,7 +215,7 @@
     const g = S.goods, rows = g.list.map((x, n) => { // n은 전체 목록에서의 자리다
       const p = g.price[C.goodsKey(x.q)], kind = C.goodsOf(x.cat);
       if (only && C.groupOf(x.cat) !== only) return '';
-      return `<li><button type="button" data-goods-open="${n}">${esc(x.q)}<small>${[kind.name, x.max ? `${won(x.max)} 이하` : '', p ? `시세 ${won(p.price)}` : ''].filter(Boolean).join(', ')}</small></button><button type="button" data-goods-drop="${n}" aria-label="${esc(x.q)} 지우기">지움</button></li>`;
+      return `<li><button type="button" data-goods-open="${n}">${esc(x.q)}<small>${[kind.name, x.max ? `${won(x.max)} 이하` : '', p ? `시세 ${won(p.price)}${C.isOld(p.date) ? ` (${C.daysOld(p.date)}일 전)` : ''}` : ''].filter(Boolean).join(', ')}</small></button><button type="button" data-goods-drop="${n}" aria-label="${esc(x.q)} 지우기">지움</button></li>`;
     }).join('');
     return rows && `<h2>최근 찾은 물건</h2><ul class="recent">${rows}</ul>`;
   }
@@ -228,7 +236,7 @@
     const range = known && C.dealRange(known.price);
     $('g-go').innerHTML = q ? `<p>${esc(q)}${g.max ? `, ${won(g.max)} 이하` : ''}</p><div class="shops">${shopLinks(q, C.goodsRange(g.max))}</div>` : '';
     $('g-shops').innerHTML = !q ? `<p class="note">${here && !g.cat ? '구슬을 누르면 예시가 나옵니다.' : '이름을 적거나 예시를 누르면 검색 버튼이 나옵니다.'}</p>`
-      : `${known ? `<p class="kind">꿀매물만, ${won(range.max)} 이하</p><div class="shops">${shopLinks(q, range)}</div><p class="note">${known.date}에 매물 ${known.count}개로 확인한 시세 ${won(known.price)}을 기준으로 했습니다.</p>` : ''}
+      : `${known ? `<p class="kind">꿀매물만, ${won(range.max)} 이하</p><div class="shops">${shopLinks(q, range)}</div><p class="note">${known.date}에 매물 ${known.count}개로 확인한 시세 ${won(known.price)}을 기준으로 했습니다.${oldNote(known.date)}</p>` : ''}
         ${g.max || known ? '<p class="note">당근은 가격을 미리 정할 수 없어 전체가 열립니다.</p>' : ''}
         <button type="button" class="btn plain wide" data-copy="${esc(q)}">검색어 복사 (앱의 키워드 알림에 쓰기)</button>`;
     $('g-tips').innerHTML = `<h2>${cat.id ? `${cat.name}, 살` : '살'} 때 확인할 것</h2><ul class="tips">${cat.checks.map(t => `<li>${t}</li>`).join('')}</ul>
@@ -256,7 +264,7 @@
     const fit = C.checkBuild(S.ids, S.size);
     $('list').innerHTML = C.SLOTS.map(s => {
       const p = partOf(s.id), g = S.got[s.id], r = price(p), bad = fit.some(f => f.level === 'bad' && f.slot === s.id);
-      const cost = p.none ? '<small>안 사도 됨</small>' : g && g.own ? '<small>쓰던 것</small>' : g ? `<b>${won(g.price)}</b><small>${g.bought ? '샀음' : '찜'}</small>` : `<b>${won(r.won)}</b><small>${source(r)}</small>`;
+      const cost = p.none ? '<small>안 사도 됨</small>' : g && g.own ? '<small>쓰던 것</small>' : g ? `<b>${won(g.price)}</b><small>${g.bought ? '샀음' : '찜'}</small>` : `<b>${span(r.low, r.high)}</b>${origin(r)}`;
       return `<li><button type="button" class="row" data-open="${s.id}" ${openSlot === s.id ? 'aria-current="true"' : ''}>${orb(s.id)}
         <span><small>${s.label}</small><b>${esc(p.name)}</b>${bad ? '<span class="alert">다른 부품과 안 맞음</span>' : ''}</span><span class="cost">${cost}</span></button></li>`;
     }).join('');
@@ -288,7 +296,7 @@
     const options = C.PARTS[s.id].filter(o => !o.old || o === p).map(o => `<option value="${o.id}" ${o === p ? 'selected' : ''}>${esc(o.name)}</option>`).join('');
     $('detail').innerHTML = `
       <button type="button" class="back" data-close>← 부품 목록</button>
-      <div class="d-head">${orb(s.id)}<div><h2 id="d-title">${s.label}</h2><p class="note">${p.none ? '따로 살 필요가 없습니다.' : g ? (g.own ? '쓰던 부품을 그대로 씁니다.' : '고른 매물이 있습니다.') : `${m ? `${m.date}에 확인한 시세` : r.guess ? '어림값' : '국내 시세'} ${won(r.won)}${cap < r.won ? `, 예산으로는 ${won(cap)}까지` : ''}`}</p></div></div>
+      <div class="d-head">${orb(s.id)}<div><h2 id="d-title">${s.label}</h2><p class="note">${p.none ? '따로 살 필요가 없습니다.' : g ? (g.own ? '쓰던 부품을 그대로 씁니다.' : '고른 매물이 있습니다.') : `${m ? `${m.date}에 확인한 시세` : r.guess ? '어림값' : '국내 시세'} ${span(r.low, r.high)}${cap < r.won ? `, 예산으로는 ${won(cap)}까지` : ''}.${oldNote(r.date)}`}</p></div></div>
       <label class="field"><span>찾을 제품</span><select id="d-part">${options}</select></label>
       ${s.id === 'board' ? `<label class="field"><span>크기</span><select id="d-size">${['mATX', 'ATX', 'ITX'].map(z => `<option ${S.size === z ? 'selected' : ''}>${z}</option>`).join('')}</select></label>` : ''}
       ${bads.length ? `<div class="fit"><ul>${bads.map(f => `<li class="${f.level}">${esc(f.text)}</li>`).join('')}</ul></div>` : ''}
@@ -313,7 +321,7 @@
   }
 
   // ── 화면 바꾸기: 주소의 #it, #ask, #build/gpu 를 따른다 ───────
-  const FOOT = { all: '칠성구는 매물을 모아 두지 않습니다. 버튼을 누르면 각 사이트의 검색 화면이 열립니다.', pc: `국내 시세는 ${C.REF.date}에 중고 부품 업체의 매입가와 판매가, 개인 매물 가격을 보고 정한 값입니다. 어림값은 비슷한 제품으로 짐작한 값이라 더 부정확합니다. 부품 화면에서 매물을 붙여넣으면 지금 시세로 바뀝니다. 성능 비교도 어림한 것이라 게임마다 다를 수 있습니다.` };
+  const FOOT = { all: '칠성구는 매물을 모아 두지 않습니다. 버튼을 누르면 각 사이트의 검색 화면이 열립니다.', pc: `국내 시세는 ${C.REF.date}에 중고 부품 업체의 매입가와 판매가, 개인 매물 가격을 보고 정했습니다. 범위는 적당하다고 보는 가격이고, 그보다 싸면 꿀매물로 봅니다. 어림값은 비슷한 제품으로 짐작한 값이라 더 부정확합니다. 부품 화면에서 매물을 붙여넣으면 지금 시세로 바뀝니다. 성능 비교도 어림한 것이라 게임마다 다를 수 있습니다.` };
   const VIEWS = ['home', 'ask', 'build', 'swap', 'deal', 'find', 'safe'], isTool = v => TOOLS.some(x => x[0] === v);
   function render() {
     renderSky(); syncNeeds();
@@ -344,7 +352,8 @@
     VIEWS.forEach(x => { $(`v-${x}`).hidden = x !== view; });
     const tab = isTool(view) ? 'pc' : view === 'find' ? group || 'home' : view;
     $$('.tabs a, .subtabs a, .safe').forEach(a => [`#${tab}`, `#${view}`].includes(a.getAttribute('href')) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
-    $('subtabs').hidden = !isTool(view); $('foot').textContent = isTool(view) ? FOOT.pc : FOOT.all;
+    $('subtabs').hidden = !isTool(view); $('aged').hidden = !isTool(view) || !C.isOld(C.REF.date);
+    $('aged').textContent = `부품 시세를 조사한 지 ${C.daysOld(C.REF.date)}일이 지났습니다. 지금 가격과 다를 수 있으니, 사기 전에 모으기에서 부품을 눌러 요즘 매물과 비교하세요.`; $('foot').textContent = isTool(view) ? FOOT.pc : FOOT.all;
     const opened = view === 'build' && !!slotOf(slot);
     document.body.classList.toggle('open', opened);
     render();
@@ -392,13 +401,13 @@
       if (!ids.gpu) ids.gpu = 'none';
       if (!ids.psu) { ids.psu = C.PARTS.psu.find(p => p.w >= plan.watt).id; got.psu = { ...kept, title: `쓰던 파워 (${plan.watt}W 이상인지 확인)` }; }
       if (!c.box && ids.cooler === 'stock') { ids.cooler = 'tower'; got.cooler = kept; }
-      applyBuild(ids, 'mATX', plan.buy, got);
+      applyBuild(ids, 'mATX', plan.buyHigh, got);
     }
     else if ('quickPick' in d) {
       if (S.ids[quick.slot] !== quick.part.id) S.ids[quick.slot] = quick.part.id;
       take(quick.slot, quick);
     }
-    else if ('pcBuild' in d) { if (mayReplace()) applyBuild(quick.ids, 'mATX', quick.sum, {}); }
+    else if ('pcBuild' in d) { if (mayReplace()) applyBuild(quick.ids, 'mATX', quick.high, {}); }
     else if (d.copy) navigator.clipboard ? navigator.clipboard.writeText(d.copy).then(() => toast(`"${d.copy}"를 복사했습니다.`), () => prompt('복사하세요', d.copy)) : prompt('복사하세요', d.copy);
     else if ('judge' in d) {
       pasted = $('d-paste').value;

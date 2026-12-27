@@ -167,13 +167,28 @@
   ];
 
   // ── 가격: 확인한 시세가 있으면 그것, 없으면 어림값 ─────────────
+  // low~high는 "적당한 가격"으로 보는 범위. 이보다 싸면 꿀매물, 비싸면 비싼 편이다. 짐작한 어림값은 더 넓게 잡는다.
   const REF = root.PRICES;
+  const RISKY = 0.6, DEAL = 0.88, FAIR = 1.08, LOOSE = [0.8, 1.2]; // 중간 가격 대비 비율
+  const edges = guess => guess ? LOOSE : [DEAL, FAIR];
+  const band = (won, guess) => { const [a, b] = edges(guess); return { won, low: Math.round(won * a), high: Math.round(won * b), guess: !!guess }; };
   function priceOf(p, market) {
-    if (!p || p.none) return { won: 0, real: true };
+    if (!p || p.none) return { ...band(0), real: true };
     const m = market && market[p.id];
-    if (m) return { won: m.price, real: true };
-    return { won: Math.round((p.man || REF.man[p.id] || 0) * 10) * 1000, real: false, guess: !!p.man || REF.guess.includes(p.id) };
+    if (m) return { ...band(m.price), real: true, date: m.date };
+    return { ...band(Math.round((p.man || REF.man[p.id] || 0) * 10) * 1000, !!p.man || REF.guess.includes(p.id)), real: false, date: REF.date };
   }
+
+  // 조사한 지 오래된 시세는 화면에서 알린다. date는 2026-12-27 꼴.
+  const OLD_DAYS = 30;
+  const daysOld = (date, now = new Date()) => {
+    const d = new Date(`${date}T00:00`), today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    return Math.max(0, Math.round((today - d) / 864e5)) || 0;
+  };
+  const isOld = (date, now) => daysOld(date, now) > OLD_DAYS;
+
+  // 12만~15만 원처럼 보여 줄 두 끝. 큰 금액일수록 성기게 끊는다.
+  const roundSpan = (low, high) => { const step = high >= 1e6 ? 50000 : high >= 1e5 ? 10000 : 1000; return [low, high].map(n => Math.round(n / step) * step); };
 
   const part = (slot, id) => PARTS[slot].find(p => p.id === id);
   const SIZE = { ITX: 0, mATX: 1, ATX: 2 };
@@ -221,10 +236,10 @@
     const slots = SLOTS.filter(s => needed(ids, s.id));
     const spent = slots.reduce((n, s) => n + (got[s.id] ? got[s.id].price : 0), 0);
     const left = budget - spent, open = slots.filter(s => !got[s.id]);
-    const cost = s => priceOf(part(s.id, ids[s.id]), market).won;
-    const need = open.reduce((n, s) => n + cost(s), 0), caps = {};
+    const ref = s => priceOf(part(s.id, ids[s.id]), market), cost = s => ref(s).won, add = k => open.reduce((n, s) => n + ref(s)[k], 0);
+    const need = add('won'), needLow = add('low'), needHigh = add('high'), caps = {};
     for (const s of open) caps[s.id] = Math.max(0, Math.floor(left * cost(s) / need / 5000) * 5000);
-    return { spent, left, need, caps, total: slots.length, picked: slots.length - open.length };
+    return { spent, left, need, needLow, needHigh, caps, total: slots.length, picked: slots.length - open.length };
   }
 
   // ── 붙여넣은 글에서 매물 뽑기 ───────────────────────────────
@@ -350,11 +365,10 @@
   };
 
   const MIN_COUNT = 5; // 이보다 적으면 꿀매물 판정을 하지 않는다
-  const RISKY = 0.6, DEAL = 0.88, FAIR = 1.08; // 중간 가격 대비 비율
-  const grade = r => r <= RISKY ? 'risky' : r <= DEAL ? 'deal' : r <= FAIR ? 'fair' : 'high';
+  const grade = (r, [low, high] = edges()) => r <= RISKY ? 'risky' : r <= low ? 'deal' : r <= high ? 'fair' : 'high';
   const percent = r => Math.round((1 - r) * 100);
   // 꿀매물로 볼 가격 범위. 너무 싼 것은 사기나 부속품이 많아 아래쪽도 막는다.
-  const dealRange = mid => ({ min: Math.ceil(mid * RISKY / 1000) * 1000, max: Math.floor(mid * DEAL / 1000) * 1000 });
+  const dealRange = (mid, guess) => ({ min: Math.ceil(mid * RISKY / 1000) * 1000, max: Math.floor(mid * edges(guess)[0] / 1000) * 1000 });
 
   function judge(items, known) {
     const good = items.filter(i => !i.why), enough = good.length >= MIN_COUNT, saved = !enough && !!known;
@@ -398,7 +412,7 @@
     const ask = askPrice(text), flags = warnings(text);
     const url = (String(text).match(/https?:\/\/\S+/) || [''])[0];
     const ref = priceOf(found.part, market), r = ask / ref.won;
-    return { ...found, price: ask, url, flags, known: { price: ref.won, real: ref.real, guess: ref.guess }, tag: r ? grade(r) : '', diff: r ? percent(r) : 0 };
+    return { ...found, price: ask, url, flags, known: { ...ref, price: ref.won }, tag: r ? grade(r, edges(ref.guess)) : '', diff: r ? percent(r) : 0 };
   }
 
   // ── 검색 주소 ─────────────────────────────────────────────
@@ -419,6 +433,6 @@
     } catch { return ''; }
   }
 
-  root.Core = { priceOf, REF, PARTS, SLOTS, PRESETS, MIN_COUNT, part, needed, needWatt, checkBuild, budgetPlan, parseListings, judge, median, dealRange, quickCheck, searchLinks, townFromUrl,
+  root.Core = { priceOf, band, roundSpan, daysOld, isOld, REF, PARTS, SLOTS, PRESETS, MIN_COUNT, part, needed, needWatt, checkBuild, budgetPlan, parseListings, judge, median, dealRange, quickCheck, searchLinks, townFromUrl,
     model, NOT_RYZEN, NOT_INTEL, NOT_CPU, CPU_NAME, askPrice, warnings, grade, percent };
 })(typeof window === 'undefined' ? globalThis : window);
