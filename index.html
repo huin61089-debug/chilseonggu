@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>칠성구: 중고 부품으로 PC 맞추기</title>
+<meta name="description" content="할 일에 맞는 PC 사양을 알려 주고, 중고 부품과 휴대폰, 가전까지 싸게 찾도록 돕는 웹앱">
+<meta name="theme-color" content="#0a1233">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-title" content="칠성구">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&display=swap">
+<link rel="stylesheet" href="app.css?v=4">
+</head>
+<body>
+<svg width="0" height="0" class="defs" aria-hidden="true">
+  <defs>
+    <radialGradient id="o-body" cx=".5" cy=".62" r=".62">
+      <stop offset="0" stop-color="#ffd75e"/><stop offset=".5" stop-color="#ff9d1c"/><stop offset=".85" stop-color="#ea6a08"/><stop offset="1" stop-color="#b94703"/>
+    </radialGradient>
+    <radialGradient id="o-glass" cx=".5" cy=".64" r=".64">
+      <stop offset="0" stop-color="#a9bcd9"/><stop offset=".55" stop-color="#7288ad"/><stop offset="1" stop-color="#41557c"/>
+    </radialGradient>
+    <linearGradient id="o-shine" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset="1" stop-color="#fff" stop-opacity=".05"/>
+    </linearGradient>
+  </defs>
+</svg>
+
+<header class="sky" id="sky">
+  <div class="wrap">
+    <div class="bar">
+      <a class="brand" href="#ask">칠성구</a>
+      <nav class="tabs" aria-label="메뉴">
+        <a href="#ask"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.3 9.4a2.8 2.8 0 1 1 3.9 2.7c-.8.4-1.2.9-1.2 1.8M12 17v.1"/></svg>추천받기</a>
+        <a href="#build"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="6.5" r="3.5"/><circle cx="6.5" cy="16.5" r="3.5"/><circle cx="17.5" cy="16.5" r="3.5"/></svg>모으기</a>
+        <a href="#swap"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h14l-4-4M20 16H6l4 4"/></svg>갈아타기</a>
+        <a href="#deal"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 12l6-6"/></svg>꿀매물</a>
+        <a href="#find"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>찾기</a>
+      </nav>
+    </div>
+    <h1 id="headline" tabindex="-1"></h1>
+    <p id="subline" class="sub"></p>
+    <div id="orbs" class="orbs"></div>
+    <div id="art" class="art" aria-hidden="true"></div>
+  </div>
+  <svg class="cloud" viewBox="0 0 1200 70" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <g fill="var(--cloud)"><circle cx="60" cy="62" r="42"/><circle cx="140" cy="54" r="34"/><circle cx="215" cy="66" r="38"/><circle cx="330" cy="72" r="30"/><circle cx="420" cy="58" r="36"/><circle cx="505" cy="46" r="40"/><circle cx="590" cy="64" r="36"/><circle cx="690" cy="72" r="32"/><circle cx="780" cy="58" r="40"/><circle cx="870" cy="68" r="32"/><circle cx="975" cy="52" r="44"/><circle cx="1065" cy="62" r="34"/><circle cx="1150" cy="56" r="40"/><path d="M0 60h1200v12H0z"/></g>
+  </svg>
+</header>
+
+<main class="wrap">
+  <section class="view two" id="v-ask" hidden>
+    <div class="form" data-needs></div>
+    <div class="result" id="ask-result" aria-live="polite"></div>
+  </section>
+
+  <section class="view two" id="v-build" hidden>
+    <div>
+      <div class="setup">
+        <label class="field"><span>사양</span><select id="preset"></select></label>
+        <label class="field"><span>예산</span><span class="money"><input id="budget" inputmode="numeric" autocomplete="off" aria-label="예산, 만 원 단위"><b>만 원</b></span></label>
+      </div>
+      <ol id="list" class="list"></ol>
+      <section class="fit" aria-labelledby="fit-title"><h2 id="fit-title"></h2><ul id="fit"></ul></section>
+      <button id="reset" type="button" class="link">처음부터 다시 모으기</button>
+    </div>
+    <aside id="detail" aria-labelledby="d-title" tabindex="-1"></aside>
+  </section>
+
+  <section class="view two" id="v-swap" hidden>
+    <div>
+      <section class="step">
+        <h2>지금 쓰는 PC</h2>
+        <p class="note">윈도우 <b>설정 → 시스템 → 정보</b> 화면의 글자를 복사해 붙여넣으면 알아서 채웁니다.</p>
+        <textarea id="own-text" rows="3" aria-label="윈도우 시스템 정보" placeholder="프로세서 AMD Ryzen 5 2600&#10;설치된 RAM 16.0GB"></textarea>
+        <div id="own" class="own"></div>
+      </section>
+      <div class="form" data-needs></div>
+    </div>
+    <div class="result" id="swap-result" aria-live="polite"></div>
+  </section>
+
+  <section class="view two" id="v-deal" hidden>
+    <div>
+      <section class="step">
+        <h2>이 매물, 살 만할까?</h2>
+        <p class="note">부품도, 본체도 됩니다. 글 제목과 내용을 통째로 붙여넣으세요. 가격이 들어 있어야 합니다.</p>
+        <textarea id="q-text" rows="5" aria-label="매물 글" placeholder="라이젠 5600 / RTX 3060 Ti / 램 16GB&#10;게이밍 본체 70만원"></textarea>
+        <div id="q-result" aria-live="polite"></div>
+      </section>
+      <section class="step" id="fraud">
+        <h2>돈 보내기 전, 사기 조회</h2>
+        <p class="note">판매자의 전화번호나 계좌번호를 넣고 조회할 곳을 누르세요. 번호가 복사되니 열린 화면에 붙여넣으면 됩니다.</p>
+        <input id="f-number" autocomplete="off" aria-label="판매자 전화번호나 계좌번호" placeholder="010-0000-0000 또는 계좌번호">
+        <p id="f-found" class="note" aria-live="polite"></p>
+        <ul id="f-links" class="look"></ul>
+        <p class="note">기록이 없어도 안심할 수는 없습니다. 처음 쓰는 번호일 수 있으니 직거래나 안전결제를 이용하세요. 여기 넣은 번호는 저장하지 않습니다.</p>
+        <p id="f-report" class="note"></p>
+      </section>
+      <section class="step">
+        <h2>새 매물이 뜨면 휴대폰으로 받기</h2>
+        <ol class="steps">
+          <li>레이더에서 부품의 <b>검색어 복사</b>를 누릅니다.</li>
+          <li>당근, 번개장터, 중고나라 앱의 <b>키워드 알림</b>에 붙여넣습니다. 가격 칸이 있으면 기준가도 적습니다.</li>
+          <li>알림이 오면 그 글을 복사해 위 칸에 붙여넣습니다.</li>
+        </ol>
+      </section>
+    </div>
+    <section class="radar" id="radar" aria-labelledby="radar-title"></section>
+  </section>
+
+  <section class="view two" id="v-find" hidden>
+    <div>
+      <section class="step">
+        <h2>무엇을 찾으세요?</h2>
+        <label class="field"><span>물건 이름</span><input id="g-text" autocomplete="off" enterkeyhint="done" placeholder="아이폰 15 프로 256"></label>
+        <div class="chips" id="g-cats"></div>
+        <div id="g-terms"></div>
+        <label class="field"><span>최대 가격 (만 원, 비워도 됨)</span><input id="g-max" inputmode="decimal" autocomplete="off" placeholder="80"></label>
+        <div id="g-shops" aria-live="polite"></div>
+      </section>
+      <section class="step">
+        <h2>시세보다 싼지 보기</h2>
+        <p class="note">열린 검색 화면의 글자를 전부 복사해 붙여넣으세요. 매물이 5개 이상이면 중간 가격과 꿀매물을 알려 드립니다.</p>
+        <textarea id="g-paste" rows="5" aria-label="복사한 검색 화면 글" placeholder="아이폰 15 프로 256 팝니다&#10;750,000원"></textarea>
+        <button type="button" class="btn wide" data-goods-judge>가격 비교</button>
+        <div id="g-result" aria-live="polite"></div>
+      </section>
+    </div>
+    <div>
+      <section class="step" id="g-tips"></section>
+      <section class="step" id="g-recent"></section>
+    </div>
+  </section>
+
+  <footer class="foot" id="foot"></footer>
+</main>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="prices.js?v=4"></script>
+<script src="core.js?v=4"></script>
+<script src="advisor.js?v=4"></script>
+<script src="pc.js?v=4"></script>
+<script src="find.js?v=4"></script>
+<script src="app.js?v=4"></script>
+</body>
+</html>
