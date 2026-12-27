@@ -43,14 +43,19 @@ h1 { font-family: var(--display); font-weight: 400; font-size: 27px; line-height
 .ball { border: 0; background: none; padding: 0; color: #dbe5fa; font-size: 13px; line-height: 1.3; border-radius: 12px; transform: translateY(var(--y)); }
 .ball span { display: block; margin-top: 6px; white-space: nowrap; }
 .orb { display: block; width: 100%; aspect-ratio: 1; }
+/* 큰 구슬: 뒤에서 번지는 빛(::before)이 숨쉬고, 흰 빛(.glint)이 1성구부터 차례로 훑는다. 움직이는 것은 위치와 투명도뿐이라 휴대폰에서도 가볍다 */
+.gem { position: relative; display: block; } .gem .orb { position: relative; }
+.gem::before { content: ""; position: absolute; inset: -20%; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 176, 58, .9) 68%, rgba(255, 158, 42, .46) 75%, rgba(255, 146, 34, .18) 86%, rgba(255, 146, 34, 0)); animation: glow 4.2s ease-in-out calc(var(--n, 0) * .35s) infinite; }
+.glint { position: absolute; inset: 2.6%; overflow: hidden; border-radius: 50%; isolation: isolate; pointer-events: none; }
+.glint::after { content: ""; position: absolute; top: -25%; bottom: -25%; left: 0; width: 46%; background: linear-gradient(90deg, transparent, rgba(255, 248, 214, .2) 28%, rgba(255, 255, 255, .72) 50%, rgba(255, 248, 214, .2) 72%, transparent); transform: translateX(-190%) rotate(22deg); animation: glint 6s cubic-bezier(.4, 0, .3, 1) calc(.8s + var(--n, 0) * .22s) infinite; }
+@keyframes glint { 0% { transform: translateX(-190%) rotate(22deg); } 24%, 100% { transform: translateX(330%) rotate(22deg); } } @keyframes glow { 0%, 100% { opacity: .62; } 50% { opacity: 1; } }
 .ball .orb { transition: transform .22s cubic-bezier(.34, 1.56, .64, 1); }
 .ball:active .orb { transform: scale(.93); }
-.ball.full .orb { filter: drop-shadow(0 0 10px rgba(255, 160, 40, .75)); }
 .ball.pop .orb { animation: pop .5s cubic-bezier(.34, 1.56, .64, 1); }
 @keyframes pop { 0% { transform: scale(.6); } 60% { transform: scale(1.18); } }
 .sky.done::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, transparent 32%, rgba(255, 205, 96, .5) 50%, transparent 68%); animation: beam 1.2s ease-out both; }
 @keyframes beam { from { transform: scaleX(.05); opacity: 0; } }
-.art { position: absolute; right: -34px; bottom: -112px; width: 190px; filter: drop-shadow(0 0 30px rgba(255, 158, 36, .75)); }
+.art { position: absolute; right: -34px; bottom: -112px; width: 190px; }
 
 .sky.plain h1, .sky.plain .sub { padding-right: 116px; } .sky.front h1, .sky.front .sub { padding-right: 0; } .sky.front .art { display: none; }
 
@@ -58,10 +63,10 @@ h1 { font-family: var(--display); font-weight: 400; font-size: 27px; line-height
 .seven { position: relative; z-index: 1; display: grid; grid-template-columns: repeat(6, 1fr); gap: clamp(6px, calc(4svh - 17px), 28px) 6px; margin-top: clamp(8px, calc(4svh - 14px), 26px); }
 .seven li { grid-column: span 3; } .seven .sm { grid-column: span 2; }
 .seven a { display: grid; justify-items: center; color: #fff; text-align: center; text-decoration: none; border-radius: 20px; }
-.seven .orb { width: min(35vw, calc(24svh - 54px), 156px); filter: drop-shadow(0 0 14px rgba(255, 158, 36, .7)); animation: float 5s ease-in-out calc(var(--n) * -.8s) infinite; } .seven .sm .orb { width: min(20vw, calc(13svh - 25px), 86px); }
-.seven b { margin-top: 5px; font-family: var(--display); font-weight: 400; font-size: 23px; line-height: 1.2; text-shadow: 0 2px 6px rgba(4, 8, 30, .6); } .seven .sm b { font-size: 16px; }
+.seven .gem { width: min(35vw, calc(24svh - 54px), 156px); animation: float 5s ease-in-out calc(var(--n) * -.8s) infinite; } .seven .sm .gem { width: min(20vw, calc(13svh - 25px), 86px); }
+.seven b, .seven small, .ball span { position: relative; z-index: 1; } .seven b { margin-top: 5px; font-family: var(--display); font-weight: 400; font-size: 23px; line-height: 1.2; text-shadow: 0 2px 6px rgba(4, 8, 30, .6); } .seven .sm b { font-size: 16px; }
 .seven small { font-size: 14px; line-height: 1.35; color: #d3dff6; }
-.seven a:active .orb { filter: drop-shadow(0 0 24px rgba(255, 200, 80, 1)) brightness(1.12); }
+.seven a:active .gem { filter: brightness(1.14); }
 @keyframes float { 50% { transform: translateY(-5px); } }
 
 /* 메뉴 */
@@ -199,7 +204,7 @@ details { margin-top: 10px; font-size: 15px; } summary { min-height: 40px; align
   .wrap { padding: 0 28px; }
   .tabs { display: flex; gap: 4px; } .tabs a { display: flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 15px; border-radius: 22px; color: #d5e0f7; font-size: 15px; } .tabs svg { width: 20px; height: 20px; } .tabs a[aria-current] { background: var(--go); color: var(--go-ink); }
   .bar { gap: 14px; } .tabs { margin-left: auto; } .sky { padding: 14px 0 126px; } h1 { font-size: 46px; margin-top: 22px; } .sub { font-size: 16px; margin-top: 8px; } .cloud { height: 116px; } .orbs { margin-top: 26px; } .seek { margin-top: 20px; }
-  .seven { display: flex; justify-content: center; align-items: flex-end; gap: clamp(8px, 1.5vw, 18px); margin-top: 30px; } .seven .orb { width: min(148px, 13vw); } .seven .sm .orb { width: min(96px, 8.4vw); } .seven b { font-size: 28px; } .seven .sm b { font-size: 20px; } .seven .sm { padding-bottom: 20px; }
+  .seven { display: flex; justify-content: center; align-items: flex-end; gap: clamp(8px, 1.5vw, 18px); margin-top: 30px; } .seven .gem { width: min(148px, 13vw); } .seven .sm .gem { width: min(96px, 8.4vw); } .seven b { font-size: 28px; } .seven .sm b { font-size: 20px; } .seven .sm { padding-bottom: 20px; }
   .sky.front h1, .sky.front .sub { text-align: center; margin-inline: auto; } .seek { margin-inline: auto; }
   .kinds { gap: 10px; } .kinds button { min-height: 116px; font-size: 16px; } .kinds .orb { width: 62px; } .subtabs { width: max-content; grid-template-columns: repeat(4, auto); margin-bottom: 26px; } .subtabs a { padding: 0 20px; } .subtabs svg { display: block; } .view.two.even { grid-template-columns: 1fr 1fr; }
   .sky.balls h1, .sky.balls .sub { text-align: center; margin-inline: auto; } .art { width: 204px; right: 56px; bottom: -112px; } .bar { position: relative; z-index: 2; }
@@ -209,7 +214,7 @@ details { margin-top: 10px; font-size: 15px; } summary { min-height: 40px; align
 }
 @media (max-height: 480px) {
   .tabs a { grid-auto-flow: column; justify-content: center; align-items: center; gap: 6px; min-height: 44px; padding: 4px 0; } .tabs svg { width: 20px; height: 20px; } .scan:not(:empty) { position: relative; bottom: auto; } .peek:not([hidden]) { bottom: calc(52px + env(safe-area-inset-bottom)); }
-  body:has(input:focus, textarea:focus) .tabs, body:has(input:focus, textarea:focus) .peek { display: none; } .sky.front { min-height: 0; } .seven li, .seven .sm { grid-column: auto; } .seven { grid-template-columns: repeat(7, 1fr); } .seven { align-items: end; } .seven .orb { width: 11vw; } .seven .sm .orb { width: 7.5vw; } .seven small { display: none; } .seven b { font-size: 17px; }
+  body:has(input:focus, textarea:focus) .tabs, body:has(input:focus, textarea:focus) .peek { display: none; } .sky.front { min-height: 0; } .seven li, .seven .sm { grid-column: auto; } .seven { grid-template-columns: repeat(7, 1fr); } .seven { align-items: end; } .seven .gem { width: 11vw; } .seven .sm .gem { width: 7.5vw; } .seven small { display: none; } .seven b { font-size: 17px; }
 }
 /* 눕힌 휴대폰: 하늘을 낮추고 한 줄에 더 담는다 */
 @media (max-height: 480px) and (orientation: landscape) {

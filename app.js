@@ -32,19 +32,22 @@
   const ring = (n, r) => Array.from({ length: n }, (_, i) => { const a = -Math.PI / 2 + i * 2 * Math.PI / n; return [20 + r * Math.cos(a), 20 + r * Math.sin(a)]; });
   const STARS = [null, [[[20, 20]], 9.5], [[[14.3, 15], [25.7, 25]], 6.6], [ring(3, 8), 6], [[[14, 14], [26, 14], [14, 26], [26, 26]], 5.4], [ring(5, 9.4), 4.8], [ring(6, 10), 4.4], [[[20, 20], ...ring(6, 10.4)], 4.2]];
   const star = (x, y, r) => Array.from({ length: 10 }, (_, i) => { const a = -Math.PI / 2 + i * Math.PI / 5, d = i % 2 ? r * 0.42 : r; return `${(x + d * Math.cos(a)).toFixed(2)},${(y + d * Math.sin(a)).toFixed(2)}`; }).join(' ');
+  // 유리알: 바탕 → 속으로 모인 빛 → 무늬 → 가장자리 그늘과 테 → 위쪽 반사와 반짝임
+  const disc = (fill, opacity = 1) => `<circle cx="20" cy="20" r="19" fill="url(#${fill})" opacity="${opacity}"/>`;
+  const glass = (base, inside, light = 1) => `<svg class="orb" viewBox="0 0 40 40" aria-hidden="true">${base}
+      <ellipse cx="23.4" cy="30.6" rx="12.5" ry="7.2" transform="rotate(-24 23.4 30.6)" fill="url(#o-light)" opacity="${light}"/>${inside}${disc('o-deep', light === 1 ? 1 : 0.2)}
+      <circle cx="20" cy="20" r="18.4" fill="none" stroke="url(#o-edge)" stroke-width=".9"/>
+      <ellipse cx="17.6" cy="9.4" rx="12" ry="7" transform="rotate(-14 17.6 9.4)" fill="url(#o-shine)"/>
+      <ellipse cx="10.9" cy="9.7" rx="4.3" ry="2.3" transform="rotate(-42 10.9 9.7)" fill="url(#o-spark)"/><circle cx="6.9" cy="15" r="1.1" fill="url(#o-spark)"/></svg>`;
+  // 빛이 훑고 지나가는 구슬. 큰 구슬에만 쓴다
+  const gem = svg => `<i class="gem">${svg}<i class="glint"></i></i>`;
   function orbSvg(n, state) {
-    const lit = state !== 'empty', ink = lit ? '#c81e18' : '#e3ebf8';
+    const lit = state !== 'empty', ink = lit ? 'url(#o-star)' : '#e3ebf8';
     const marks = STARS[n] ? STARS[n][0].map(([x, y]) => `<polygon points="${star(x, y, STARS[n][1])}"/>`).join('') : '<path d="M20 12v16M12 20h16" stroke-width="3.4" stroke-linecap="round" stroke="currentColor"/>';
-    return `<svg class="orb" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="url(#o-glass)"/>
-      ${lit ? `<circle cx="20" cy="20" r="19" fill="url(#o-body)" opacity="${state === 'pick' ? 0.66 : 1}"/>` : ''}
-      <g fill="${ink}" color="${ink}" opacity="${lit ? 0.95 : 0.8}">${marks}</g>
-      <ellipse cx="13.6" cy="9.4" rx="7.6" ry="4.1" transform="rotate(-32 13.6 9.4)" fill="url(#o-shine)"/>
-      <path d="M10 32.5a16 16 0 0 0 20 0" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="1.6" stroke-linecap="round"/></svg>`;
+    return glass(`${state === 'full' ? '' : disc('o-glass')}${lit ? disc('o-body', state === 'pick' ? 0.66 : 1) : ''}`, `<g fill="#6b1a00" color="#6b1a00" opacity="${lit ? 0.3 : 0}" transform="translate(.5 .8)">${marks}</g><g fill="${ink}" color="${ink}" opacity="${lit ? 0.96 : 0.8}">${marks}</g>`, lit ? 1 : 0.6);
   }
   const icon = id => `<svg viewBox="0 0 24 24" aria-hidden="true">${C.ICON[id]}</svg>`;
-  const iconOrb = id => `<svg class="orb" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="url(#o-body)"/>
-      <g transform="translate(8.6 9.2) scale(.95)" fill="none" stroke="#8f0f0b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${C.ICON[id]}</g>
-      <ellipse cx="12.6" cy="8.2" rx="6.6" ry="3.3" transform="rotate(-34 12.6 8.2)" fill="url(#o-shine)"/></svg>`;
+  const iconOrb = id => glass(disc('o-body'), `<g transform="translate(8.6 9.2) scale(.95)" fill="none" stroke="#8f0f0b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${C.ICON[id]}</g>`);
   const numberOf = slot => C.SLOTS.findIndex(s => s.id === slot) + 1;
   const stateOf = slot => partOf(slot).none ? 'full' : !S.got[slot] ? 'empty' : S.got[slot].bought ? 'full' : 'pick';
   const orb = slot => orbSvg(numberOf(slot), stateOf(slot));
@@ -66,7 +69,7 @@
     const sky = $('sky'), balls = view === 'build', head = HEAD[view === 'find' ? group || 'find' : view];
     sky.className = `sky ${balls ? 'balls' : 'plain'} ${view === 'home' ? 'front' : ''}`; $('h-form').hidden = $('h-groups').hidden = view !== 'home';
     $('orbs').hidden = !balls; $('art').hidden = balls;
-    if (!balls) { [$('headline').textContent, $('subline').textContent] = head; $('art').innerHTML = orbSvg(head[2], 'full'); return; }
+    if (!balls) { [$('headline').textContent, $('subline').textContent] = head; $('art').innerHTML = gem(orbSvg(head[2], 'full')); return; }
     const main = C.SLOTS.filter(s => !s.extra), have = main.filter(s => stateOf(s.id) !== 'empty').length, all = main.every(s => stateOf(s.id) === 'full'), plan = C.budgetPlan(S.budget, S.ids, S.got, S.market);
     $('headline').textContent = all ? '칠성구를 모두 모았습니다' : have === 7 ? '구슬 7개를 모두 찾았습니다' : have ? `구슬 7개 중 ${have}개를 찾았습니다` : '구슬 7개를 모으면 PC가 완성됩니다';
     $('subline').textContent = plan.left < 0 ? `고른 매물이 예산보다 ${won(-plan.left)} 많습니다.`
@@ -74,7 +77,7 @@
         : plan.need > plan.left ? `남은 부품이 약 ${won(plan.need)}이라, 남은 예산 ${won(plan.left)}으로는 ${won(plan.need - plan.left)}쯤 모자랍니다.`
           : `남은 부품은 약 ${won(plan.need)}, 남은 예산은 ${won(plan.left)}입니다.`;
     const lift = [16, 7, 2, 0, 2, 7, 16];
-    $('orbs').innerHTML = main.map((s, i) => { const st = stateOf(s.id); return `<button type="button" class="ball ${st} ${popped === s.id ? 'pop' : ''}" style="--y:${lift[i]}px" data-open="${s.id}" aria-label="${s.label}, ${{ empty: '찾는 중', pick: '찜', full: '모음' }[st]}">${orb(s.id)}<span>${s.short}</span></button>`; }).join('');
+    $('orbs').innerHTML = main.map((s, i) => { const st = stateOf(s.id); return `<button type="button" class="ball ${st} ${popped === s.id ? 'pop' : ''}" style="--y:${lift[i]}px; --n:${i}" data-open="${s.id}" aria-label="${s.label}, ${{ empty: '찾는 중', pick: '찜', full: '모음' }[st]}">${st === 'full' ? gem(orb(s.id)) : orb(s.id)}<span>${s.short}</span></button>`; }).join('');
     popped = '';
     sky.classList.toggle('done', all);
   }
@@ -197,7 +200,7 @@
     $('safe-link').innerHTML = `${icon('safe')}사기 조회`;
     $('subtabs').innerHTML = TOOLS.map(([id, name]) => `<a href="#${id}">${icon(id)}${name}</a>`).join('');
     $('h-groups').innerHTML = [...C.GROUPS.map(g => [g.id, g.name, g.desc]), ['ask', 'PC 추천'], ['deal', '꿀매물'], ['safe', '사기 조회']]
-      .map(([id, name, desc], i) => `<li class="${desc ? 'lg' : 'sm'}" style="--n:${i}"><a href="#${id}">${orbSvg(i + 1, 'full')}<b>${name}</b>${desc ? `<small>${desc}</small>` : ''}</a></li>`).join('');
+      .map(([id, name, desc], i) => `<li class="${desc ? 'lg' : 'sm'}" style="--n:${i}"><a href="#${id}">${gem(orbSvg(i + 1, 'full'))}<b>${name}</b>${desc ? `<small>${desc}</small>` : ''}</a></li>`).join('');
     $('g-tools').innerHTML = `<h2>PC 맞추기</h2><ul class="tools">${TOOLS.map(([id, name, desc]) => `<li><a href="#${id}">${iconOrb(id)}<b>${name}</b><small>${desc}</small></a></li>`).join('')}</ul>`;
   }
   function recent(only) {
