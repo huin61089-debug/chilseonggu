@@ -197,7 +197,7 @@
       <svg class="dish" viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="96" fill="#0f4a33" stroke="#7fe0ae" stroke-width="3"/><g fill="none" stroke="#7fe0ae" stroke-opacity=".45"><circle cx="100" cy="100" r="64"/><circle cx="100" cy="100" r="32"/><path d="M100 4v192M4 100h192"/></g><path class="sweep" d="M100 100V6a94 94 0 0 1 66 28z" fill="#9dffc9" fill-opacity=".3"/>${dots}</svg>
       <ul>${slots.map(s => { const p = partOf(s.id), r = price(p), range = C.dealRange(r.won, r.guess); return `<li><div class="top"><b>${esc(p.name)}</b><span>${won(range.max)} 이하${C.isOld(r.date) ? origin(r) : ''}</span></div>
         <div class="shops">${shopLinks(p.q, range)}<button type="button" data-copy="${esc(p.q.replace(/ (CPU|메인보드|램)$/, ''))}">검색어 복사</button></div></li>`; }).join('')}</ul>
-      <p class="note">당근은 가격을 미리 정할 수 없어 전체가 열립니다. 시세보다 12% 이상 싼 가격을 꿀매물로 봅니다. 어림값은 20%입니다.</p>`;
+      <p class="note">시세보다 12% 이상 싼 가격을 꿀매물로 봅니다. 어림값은 20%입니다. 당근에서 더 비싼 물건이 보이면 당근 화면의 가격 칸에 같은 금액을 넣으세요.</p>`;
   }
 
   // ── 홈과 카테고리 ─────────────────────────────────────────
@@ -233,11 +233,11 @@
     $('g-title').textContent = group === 'pc' ? '부품과 기기 찾기' : '물건 찾기'; $('g-title').className = group === 'pc' ? '' : 'sr';
     $('g-cats').innerHTML = here ? here.kinds.map(k => `<li><button type="button" data-goods-cat="${k}" aria-pressed="${k === g.cat}">${iconOrb(k)}<span>${C.goodsOf(k).name}</span></button></li>`).join('') : '';
     $('g-terms').innerHTML = cat.terms ? `<p class="kind">${cat.name} 예시</p><div class="chips">${cat.terms.map(t => `<button type="button" data-goods-term="${t}" aria-pressed="${t === q}">${t}</button>`).join('')}</div>` : '';
-    const range = known && C.dealRange(known.price);
+    const range = known && C.dealRange(known.price, false, g.max);
     $('g-go').innerHTML = q ? `<p>${esc(q)}${g.max ? `, ${won(g.max)} 이하` : ''}</p><div class="shops">${shopLinks(q, C.goodsRange(g.max))}</div>` : '';
     $('g-shops').innerHTML = !q ? `<p class="note">${here && !g.cat ? '구슬을 누르면 예시가 나옵니다.' : '이름을 적거나 예시를 누르면 검색 버튼이 나옵니다.'}</p>`
       : `${known ? `<p class="kind">꿀매물만, ${won(range.max)} 이하</p><div class="shops">${shopLinks(q, range)}</div><p class="note">${known.date}에 매물 ${known.count}개로 확인한 시세 ${won(known.price)}을 기준으로 했습니다.${oldNote(known.date)}</p>` : ''}
-        ${g.max || known ? '<p class="note">당근은 가격을 미리 정할 수 없어 전체가 열립니다.</p>' : ''}
+        ${g.max || known ? '<p class="note">당근에서 더 비싼 물건이 보이면 당근 화면의 가격 칸에 같은 금액을 넣으세요.</p>' : ''}
         <button type="button" class="btn plain wide" data-copy="${esc(q)}">검색어 복사 (앱의 키워드 알림에 쓰기)</button>`;
     $('g-tips').innerHTML = `<h2>${cat.id ? `${cat.name}, 살` : '살'} 때 확인할 것</h2><ul class="tips">${cat.checks.map(t => `<li>${t}</li>`).join('')}</ul>
       <ul class="look">${cat.link ? look(cat.link.url, cat.link.name, cat.link.desc, '열기', true) : ''}${look('#safe', '판매자 사기 조회', '전화번호나 계좌번호로 피해 신고를 찾습니다.', '열기')}</ul>`;
@@ -296,7 +296,7 @@
     const options = C.PARTS[s.id].filter(o => !o.old || o === p).map(o => `<option value="${o.id}" ${o === p ? 'selected' : ''}>${esc(o.name)}</option>`).join('');
     $('detail').innerHTML = `
       <button type="button" class="back" data-close>← 부품 목록</button>
-      <div class="d-head">${orb(s.id)}<div><h2 id="d-title">${s.label}</h2><p class="note">${p.none ? '따로 살 필요가 없습니다.' : g ? (g.own ? '쓰던 부품을 그대로 씁니다.' : '고른 매물이 있습니다.') : `${m ? `${m.date}에 확인한 시세` : r.guess ? '어림값' : '국내 시세'} ${span(r.low, r.high)}${cap < r.won ? `, 예산으로는 ${won(cap)}까지` : ''}.${oldNote(r.date)}`}</p></div></div>
+      <div class="d-head">${orb(s.id)}<div><h2 id="d-title">${s.label}</h2><p class="note">${p.none ? '따로 살 필요가 없습니다.' : g ? (g.own ? '쓰던 부품을 그대로 씁니다.' : '고른 매물이 있습니다.') : `${r.real ? `${r.date}에 확인한 시세` : r.guess ? '어림값' : '국내 시세'} ${span(r.low, r.high)}${cap < r.won ? `, 예산으로는 ${won(cap)}까지` : ''}.${oldNote(r.date)}`}</p></div></div>
       <label class="field"><span>찾을 제품</span><select id="d-part">${options}</select></label>
       ${s.id === 'board' ? `<label class="field"><span>크기</span><select id="d-size">${['mATX', 'ATX', 'ITX'].map(z => `<option ${S.size === z ? 'selected' : ''}>${z}</option>`).join('')}</select></label>` : ''}
       ${bads.length ? `<div class="fit"><ul>${bads.map(f => `<li class="${f.level}">${esc(f.text)}</li>`).join('')}</ul></div>` : ''}
