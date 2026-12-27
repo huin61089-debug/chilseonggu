@@ -13,7 +13,7 @@
   const price = p => C.priceOf(p, S.market);
 
   const fresh = id => ({ preset: id, budget: 800000, ids: { ...C.PRESETS.find(p => p.id === id).parts }, size: 'mATX', got: {}, market: {}, checks: {}, town: '', uses: [], level: 1, own: {}, goods: { q: '', cat: '', max: 0, page: '', list: [], price: {} } });
-  let S = load(), view = '', group = '', arrive = false, openSlot = null, pasted = '', results = null, popped = '', cameFromList = false;
+  let S = load(), view = '', group = '', arrive = false, openSlot = null, pasted = '', results = null, pool = [], goodsPool = [], popped = '', cameFromList = false;
 
   function load() {
     try {
@@ -159,10 +159,10 @@
     const flags = r.flags.length ? `<ul>${r.flags.map(f => `<li>${f}</li>`).join('')}</ul>` : '';
     if (r.why) { box.innerHTML = `<div class="verdict"><h3>${WHY[r.why] || '비교할 수 없는 글입니다'}</h3><p>${esc(r.part.name)} 하나만 정상으로 파는 글이 아니라서 시세와 비교하지 않았습니다.</p>${flags}</div>`; return; }
     if (!r.price) { box.innerHTML = `<div class="verdict"><h3>가격도 알려 주세요</h3><p>${esc(r.part.name)} 글로 보입니다. 25만원처럼 가격을 함께 적어 주세요.</p>${flags}</div>`; return; }
-    const diff = Math.abs(r.diff) < 1 ? '시세 중간값과 같습니다' : `시세 중간값보다 ${Math.abs(r.diff)}% ${r.diff > 0 ? '쌉니다' : '비쌉니다'}`;
+    const diff = Math.abs(r.diff) < 1 ? '시세(중위값)와 같습니다' : `시세(중위값)보다 ${Math.abs(r.diff)}% ${r.diff > 0 ? '쌉니다' : '비쌉니다'}`;
     const mine = S.ids[r.slot] === r.part.id;
     box.innerHTML = `<div class="verdict ${r.tag}"><h3>${VERDICT[r.tag]}</h3><p>${esc(r.part.name)}, ${won(r.price)}. ${diff}.</p>
-      <p class="note">적당한 가격은 ${span(r.known.low, r.known.high)}, 중간값은 ${won(r.known.price)}입니다. ${r.known.real ? '직접 확인한 시세입니다.' : r.known.guess ? '비슷한 제품으로 짐작한 어림값이라 실제와 다를 수 있습니다.' : `${C.REF.date}에 조사한 국내 중고 시세입니다.`}${oldNote(r.known.date)}</p>${flags}
+      <p class="note">적당한 가격은 ${span(r.known.low, r.known.high)}, 중위값은 ${won(r.known.price)}입니다. ${r.known.real ? '직접 확인한 시세입니다.' : r.known.guess ? '비슷한 제품으로 짐작한 어림값이라 실제와 다를 수 있습니다.' : `${C.REF.date}에 조사한 국내 중고 시세입니다.`}${oldNote(r.known.date)}</p>${flags}
       <button type="button" class="btn" data-quick-pick>${mine ? '찜하기' : `${slotOf(r.slot).label}${r.slot === 'ram' ? '을' : '를'} 이 제품으로 바꾸고 찜하기`}</button></div>`;
   }
 
@@ -173,7 +173,7 @@
     if (r.noCpu) return `<div class="verdict"><h3>${r.name ? '아직 모르는 CPU입니다' : 'CPU 이름을 찾지 못했습니다'}</h3><p>${r.name ? `${esc(r.name)}은 너무 오래됐거나 목록에 없는 제품입니다.` : '라이젠 5600, i5-12400F처럼 CPU 이름이 든 내용까지 붙여넣어 주세요.'}</p>${list}</div>`;
     const rows = r.rows.map(x => `<li><span><b>${esc(x.name)}</b><small>${slotOf(x.slot).label}${x.given ? '' : ', 글에 없어 짐작함'}</small></span><span class="won">${span(x.low, x.high)}</span></li>`).join('');
     const head = !r.price ? '<h3>가격도 알려 주세요</h3><p>70만원처럼 본체 가격을 함께 붙여넣으면 비교해 드립니다.</p>'
-      : `<h3>${PC_VERDICT[r.tag]}</h3><p>본체는 ${won(r.price)}, 부품을 하나씩 사면 약 ${span(r.low, r.high)}입니다. ${Math.abs(r.diff) < 1 ? '중간값과 거의 같습니다.' : `본체가 중간값보다 ${won(Math.abs(r.gap))} ${r.gap > 0 ? '쌉니다' : '비쌉니다'}.`}</p>`;
+      : `<h3>${PC_VERDICT[r.tag]}</h3><p>본체는 ${won(r.price)}, 부품을 하나씩 사면 약 ${span(r.low, r.high)}입니다. ${Math.abs(r.diff) < 1 ? '중위값과 거의 같습니다.' : `본체가 중위값보다 ${won(Math.abs(r.gap))} ${r.gap > 0 ? '쌉니다' : '비쌉니다'}.`}</p>`;
     return `<div class="verdict ${r.tag}">${head}<ul class="parts">${rows}<li class="total"><span>부품값 합계</span><span class="won">${span(r.low, r.high)}</span></li></ul>${r.rows.some(x => C.isOld(x.date)) ? '<p class="note"><b class="old">부품 시세가 오래돼 지금 가격과 다를 수 있습니다.</b></p>' : ''}
       ${r.guessed > 2 ? '<p class="note">글에 없는 부품이 많습니다. 판매자에게 메인보드, 램, SSD, 파워를 물어보고 다시 비교하세요.</p>' : ''}${list}
       ${r.ids && r.tag !== 'deal' ? '<button type="button" class="btn" data-pc-build>같은 사양을 부품으로 모으기</button>' : ''}</div>`;
@@ -249,7 +249,7 @@
     const g = S.goods; if (pageNow() === page && !next) return;
     drafts[pageNow()] = { q: g.q, cat: g.cat, max: g.max };
     Object.assign(g, next || drafts[page] || { q: '', cat: '', max: 0 }, { page });
-    $('g-paste').value = ''; $('g-result').innerHTML = ''; save();
+    $('g-paste').value = ''; $('g-result').innerHTML = ''; goodsPool = []; save();
   }
   function jump({ q, cat, max }) { const page = C.groupOf(cat); turnTo(page, { q, cat, max }); arrive = true; go(page || 'find'); }
   function keepGoods() {
@@ -257,7 +257,7 @@
     g.list = [{ q, cat: g.cat, max: g.max }, ...g.list.filter(x => C.goodsKey(x.q) !== key)].slice(0, 10);
     save();
   }
-  function setGoods(next) { Object.assign(S.goods, next); $('g-result').innerHTML = ''; save(); renderFind(); }
+  function setGoods(next) { Object.assign(S.goods, next); $('g-result').innerHTML = ''; goodsPool = []; save(); renderFind(); }
 
   // ── 모으기 ───────────────────────────────────────────────
   function renderBuild() {
@@ -281,8 +281,8 @@
     if (!results) return '';
     const dropped = results.dropped.length ? `<details><summary>뺀 매물 ${results.dropped.length}개 보기</summary>${results.dropped.map(i => `<p>${esc(i.title)}, ${won(i.price)} (${i.why})</p>`).join('')}</details>` : '';
     if (!results.count) return `<p class="note market">${what}의 매물을 찾지 못했습니다. 제목과 가격이 함께 복사됐는지 확인하세요.</p>${dropped}`;
-    return `<div class="market"><p>${results.saved ? '저장해 둔 시세' : '중간 가격'} <b>${won(results.median)}</b> <span class="note">${results.saved ? '' : `매물 ${results.count}개 기준`}</span></p>
-      ${results.sure ? '' : `<p class="note">${C.MIN_COUNT}개 이상 모이면 꿀매물인지 알려 드립니다.</p>`}</div>
+    return `<div class="market"><p>${results.saved ? '저장해 둔 시세' : results.enough ? '시세(중위값)' : '중위값'} <b>${won(results.median)}</b> <span class="note">${results.saved ? '' : `매물 ${results.count}개의 가운데 값`}</span></p>
+      ${results.sure ? '' : `<p class="note">${C.MIN_COUNT}개 이상 모이면 시세를 정하고 꿀매물인지 알려 드립니다.</p>`}<p class="note">다른 사이트의 검색 화면도 이어서 붙여넣으면 합쳐서 다시 계산합니다.</p><button type="button" class="btn plain" data-again>모은 매물 비우기</button></div>
       <ul class="offers">${results.list.map((i, n) => `<li><span class="t">${esc(i.title)}</span><span><span class="p">${won(i.price)}</span><span class="tag ${i.tag}">${TAG[i.tag](i)}</span></span>
         ${pick ? `<button type="button" class="btn plain" data-pick="${n}" aria-label="${esc(i.title)} 찜하기">찜</button>` : ''}</li>`).join('')}</ul>${dropped}`;
   }
@@ -308,7 +308,7 @@
           <p>당근 웹에서 동네를 고른 뒤 주소창의 주소를 복사해 여기에 한 번만 붙여넣으세요.${S.town ? ` 지금은 ${esc(S.town.replace(/-\d+$/, ''))}입니다.` : ''}</p>
           <input id="d-town" type="url" placeholder="https://www.daangn.com/kr/buy-sell/?in=..." aria-label="당근 주소"></details></section>
       <section><h3>진짜 시세 확인하기</h3>
-        <p class="note">검색 화면의 글자를 전부 복사해 붙여넣으세요. <b>25 23.5 31</b>처럼 가격만 적어도 됩니다.</p>
+        <p class="note">당근, 번개장터, 중고나라 검색 화면의 글자를 전부 복사해 차례로 붙여넣으세요. 모두 합친 중위값(가운데 값)을 시세로 씁니다. <b>25 23.5 31</b>처럼 가격만 적어도 됩니다.</p>
         <details><summary>휴대폰에서 복사하는 방법</summary><p>검색 화면을 캡처한 뒤 사진 속 글자를 길게 눌러 복사하세요. 아이폰은 사진 앱, 안드로이드는 구글 렌즈에서 됩니다.</p></details>
         <textarea id="d-paste" aria-label="복사한 매물 글" placeholder="RTX 3070 팝니다&#10;250,000원">${esc(pasted)}</textarea>
         <button type="button" class="btn wide" data-judge>가격 비교</button><div id="d-result">${resultHtml(results)}</div></section>
@@ -321,7 +321,7 @@
   }
 
   // ── 화면 바꾸기: 주소의 #it, #ask, #build/gpu 를 따른다 ───────
-  const FOOT = { all: '칠성구는 매물을 모아 두지 않습니다. 버튼을 누르면 각 사이트의 검색 화면이 열립니다.', pc: `국내 시세는 ${C.REF.date}에 중고 부품 업체의 매입가와 판매가, 개인 매물 가격을 보고 정했습니다. 범위는 적당하다고 보는 가격이고, 그보다 싸면 꿀매물로 봅니다. 어림값은 비슷한 제품으로 짐작한 값이라 더 부정확합니다. 부품 화면에서 매물을 붙여넣으면 지금 시세로 바뀝니다. 성능 비교도 어림한 것이라 게임마다 다를 수 있습니다.` };
+  const FOOT = { all: '칠성구는 매물을 모아 두지 않습니다. 버튼을 누르면 각 사이트의 검색 화면이 열립니다.', pc: `국내 시세는 ${C.REF.date}에 중고나라, 번개장터 등에 올라온 매물 가격의 중위값(가운데 값)으로 정했습니다. 매물이 적은 부품은 업체의 매입가와 판매가로 정했습니다. 범위는 적당하다고 보는 가격이고, 그보다 싸면 꿀매물로 봅니다. 어림값은 비슷한 제품으로 짐작한 값이라 더 부정확합니다. 부품 화면에서 매물을 붙여넣으면 지금 시세로 바뀝니다. 성능 비교도 어림한 것이라 게임마다 다를 수 있습니다.` };
   const VIEWS = ['home', 'ask', 'build', 'swap', 'deal', 'find', 'safe'], isTool = v => TOOLS.some(x => x[0] === v);
   function render() {
     renderSky(); syncNeeds();
@@ -412,7 +412,10 @@
     else if ('judge' in d) {
       pasted = $('d-paste').value;
       const p = partOf(openSlot), m = S.market[p.id];
-      results = C.judge(C.parseListings(pasted, openSlot, p), m && m.price);
+      if (!results) pool = [];
+      const read = C.parseListings(pasted, openSlot, p); pool = C.mergeListings(pool, read);
+      results = C.judge(pool, m && m.price);
+      if (read.length) $('d-paste').value = pasted = ''; // 다음 사이트를 바로 붙여넣게 비운다
       if (results.enough) { S.market[p.id] = { price: results.median, count: results.count, date: new Date().toLocaleDateString('sv') }; save(); renderSky(); renderBuild(); }
       $('d-result').innerHTML = resultHtml(results);
     }
@@ -423,10 +426,13 @@
     else if ('goodsJudge' in d) {
       const g = S.goods, q = g.q.trim(), key = C.goodsKey(q);
       if (!q) { toast('위에 물건 이름을 먼저 적어 주세요.'); $('g-text').focus(); return; }
-      const r = C.judge(C.parseListings($('g-paste').value, 'any', C.goodsItem(q, g.cat)), g.price[key] && g.price[key].price);
+      const read = C.parseListings($('g-paste').value, 'any', C.goodsItem(q, g.cat)); goodsPool = C.mergeListings(goodsPool, read);
+      const r = C.judge(goodsPool, g.price[key] && g.price[key].price);
+      if (read.length) $('g-paste').value = '';
       if (r.enough) { g.price[key] = { price: r.median, count: r.count, date: new Date().toLocaleDateString('sv') }; keepGoods(); renderFind(); }
       $('g-result').innerHTML = resultHtml(r, esc(q), false);
     }
+    else if ('again' in d) { if (b.closest('#g-result')) { goodsPool = []; $('g-result').innerHTML = ''; $('g-paste').focus(); } else { pool = []; results = null; $('d-result').innerHTML = ''; $('d-paste').focus(); } }
     else if (d.pick) take(openSlot, results.list[+d.pick]);
     else if ('bought' in d) { S.got[openSlot].bought = !S.got[openSlot].bought; popped = openSlot; update(); }
     else if ('drop' in d) { delete S.got[openSlot]; update(); }

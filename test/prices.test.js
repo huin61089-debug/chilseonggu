@@ -22,3 +22,12 @@ test('시세 갱신 검사: 날짜, 빠진 값, 30% 넘게 튄 값을 막는다'
   assert.equal(run({ a: 10 }).bad.length, 2);
   assert.equal(run({ a: 10, b: 20 }, { date: '2026-12-27' }).bad.length, 1);
 });
+
+test('시세 정하기: 여러 곳 매물의 중위값, 5개보다 적으면 정하지 않고 업체 판매가를 넘지 않는다', () => {
+  const { pick } = require('../median.js');
+  assert.equal(pick({ j: [10, 12, 14], b: [20, 11] }).price, 12);
+  assert.equal(pick({ j: [10, 11, 12], b: [13, 14, 15] }).price, 12.5);
+  assert.deepEqual(pick({ j: [10, 12, 14, 16] }), { price: 0, count: 4 });
+  assert.equal(pick({ j: [0.1, 30, 31, 32, 33, 34, 999] }).count, 5); // 잘못 적은 값은 뺀다
+  assert.deepEqual([pick({ j: [15, 16, 16, 16, 17], shop: 11.25 }).price, pick({ j: [15, 16, 16, 16, 17], shop: 18 }).price], [11, 16]);
+});

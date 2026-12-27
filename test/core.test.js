@@ -83,6 +83,15 @@ test('중간 가격과 비교해 판정하고, 적으면 판정하지 않는다'
   assert.ok(!few.sure && few.list.every(i => i.tag === 'few'));
 });
 
+test('여러 사이트를 차례로 붙여넣으면 합친 매물의 중위값을 낸다', () => {
+  const read = text => C.parseListings(text, 'gpu', P('gpu', 'g3070'));
+  const daangn = read('RTX 3070 팝니다\n250,000원\n3070 급처\n280,000원'), bunjang = read('RTX 3070 화이트\n330,000원\nRTX 3070 팝니다\n250,000원');
+  const all = C.mergeListings(C.mergeListings(daangn, bunjang), read('갤럭시 RTX 3070\n350,000원\nMSI RTX 3070\n460,000원'));
+  assert.equal(all.length, 5); // 똑같은 글은 한 번만 센다
+  const r = C.judge(all);
+  assert.ok(r.enough); assert.equal(r.median, 330000);
+});
+
 test('남은 예산을 남은 부품에 다시 나눈다', () => {
   const ids = C.PRESETS.find(p => p.id === 'fhd').parts;
   const a = C.budgetPlan(800000, ids, {}), b = C.budgetPlan(800000, ids, { gpu: { price: 200000 } });

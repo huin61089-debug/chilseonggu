@@ -365,6 +365,12 @@
     return s.length % 2 ? s[h] : Math.round((s[h - 1] + s[h]) / 2);
   };
 
+  // 당근, 번개장터, 중고나라를 차례로 붙여넣은 매물을 합친다. 같은 글은 한 번만 센다.
+  function mergeListings(a, b) {
+    const key = i => i.title + i.price, seen = new Set(a.map(key));
+    return [...a, ...b.filter(i => !seen.has(key(i)))];
+  }
+
   const MIN_COUNT = 5; // 이보다 적으면 꿀매물 판정을 하지 않는다
   const grade = (r, [low, high] = edges()) => r <= RISKY ? 'risky' : r <= low ? 'deal' : r <= high ? 'fair' : 'high';
   const percent = r => Math.round((1 - r) * 100);
@@ -438,6 +444,6 @@
     } catch { return ''; }
   }
 
-  root.Core = { priceOf, band, roundSpan, daysOld, isOld, REF, PARTS, SLOTS, PRESETS, MIN_COUNT, part, needed, needWatt, checkBuild, budgetPlan, parseListings, judge, median, dealRange, quickCheck, searchLinks, townFromUrl,
+  root.Core = { priceOf, band, roundSpan, daysOld, isOld, REF, PARTS, SLOTS, PRESETS, MIN_COUNT, part, needed, needWatt, checkBuild, budgetPlan, parseListings, mergeListings, judge, median, dealRange, quickCheck, searchLinks, townFromUrl,
     model, NOT_RYZEN, NOT_INTEL, NOT_CPU, CPU_NAME, askPrice, warnings, grade, percent };
 })(typeof window === 'undefined' ? globalThis : window);
