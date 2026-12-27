@@ -3,7 +3,7 @@
   'use strict';
   const C = window.Core, $ = id => document.getElementById(id), $$ = q => [...document.querySelectorAll(q)];
   const KEY = 'ilgopal-v1'; // 예전 이름. 바꾸면 저장된 찜이 사라진다.
-  const wide = matchMedia('(min-width: 900px)');
+  const wide = matchMedia('(min-width: 900px) and (min-height: 481px)');
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const safeUrl = u => /^https?:\/\//i.test(u || '') ? u : '';
   const won = n => Math.abs(n) >= 10000 ? `${(Math.round(n / 1000) / 10).toLocaleString('ko-KR')}만\u00a0원` : `${n.toLocaleString('ko-KR')}원`;
