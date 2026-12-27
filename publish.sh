@@ -3,6 +3,7 @@
 # 쓰는 법: ./publish.sh "무엇을 고쳤는지"
 set -euo pipefail
 cd "$(dirname "$0")"
+[ "$(git branch --show-current)" = main ] || { echo "main 가지에서 실행하세요. 인터넷 주소는 main을 보여 줍니다."; exit 1; }
 node --test > /dev/null || { echo "시험에 실패해 올리지 않았습니다."; exit 1; }
 v=$(date +%y%m%d%H%M%S)
 sed -i '' -E "s/\?v=[0-9]+/?v=$v/" index.html                    # 새로고침하면 새 파일을 받게 한다

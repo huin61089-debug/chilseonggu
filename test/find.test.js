@@ -95,3 +95,25 @@ test('시세표: 어림값은 매물을 못 찾은 부품뿐이고 모든 부품
   assert.deepEqual(C.REF.guess, ['i13400f', 'p400', 'p550', 'matx']);
   for (const [slot, list] of Object.entries(C.PARTS)) for (const p of list) if (!p.none && p.id !== 'stock') assert.ok(C.priceOf(p, {}).won > 0, `${slot} ${p.id}`);
 });
+
+test('카테고리: 큰 카테고리 4개가 모든 종류를 한 번씩 담고, 그림이 있다', () => {
+  require('../icons.js');
+  assert.deepEqual(C.GROUPS.map(g => g.name), ['컴퓨터', 'IT기기', '가전', '생활']);
+  const kinds = C.GROUPS.flatMap(g => g.kinds);
+  assert.deepEqual([...kinds].sort(), C.GOODS.map(g => g.id).sort());
+  for (const k of [...kinds, ...C.GROUPS.map(g => g.id), 'house', 'safe', 'ask', 'build', 'swap', 'deal']) assert.match(C.ICON[k] || '', /^<(rect|circle|path)/, k);
+});
+
+test('카테고리: 이름만 적어도 알맞은 곳으로 간다', () => {
+  const at = q => C.groupOf(C.guessGoods(q));
+  for (const q of ['RTX 4070', '게이밍 본체', '맥북 에어', '27인치 모니터', '무선 키보드', '컴퓨터', 'i5-12400F', '캐논 프린터']) assert.equal(at(q), 'pc', q);
+  for (const q of ['아이폰 14', '갤럭시탭', '갤럭시 워치6', '닌텐도 스위치', '캐논 카메라', '마샬 스피커']) assert.equal(at(q), 'it', q);
+  for (const q of ['엘지 냉장고', '세탁기', '삼성 65인치 TV', '식기 건조기', '다이슨 공기청정기', '안마의자', '무선 청소기']) assert.equal(at(q), 'elec', q);
+  for (const q of ['게이밍 의자', '컴퓨터 책상', '캠핑 의자', '유모차', '전기자전거', '나이키 신발', '골프채']) assert.equal(at(q), 'life', q);
+  assert.equal(at('바이올린'), '');
+});
+
+test('카테고리: PC 부품은 Ti, Super, X가 붙으면 다른 제품으로 본다', () => {
+  for (const [q, t] of [['RTX 4060', 'RTX 4060 Ti 8G'], ['RTX 4070', 'RTX4070 슈퍼'], ['RTX 4070', 'RTX 4070super'], ['라이젠 5600', '라이젠 5600X'], ['라이젠 5600', '라이젠 5600G'], ['라이젠 5700X', '라이젠 5700X3D'], ['RX 6700', 'RX 6700 XT']]) assert.equal(why(q, t), '다른 제품', t);
+  for (const [q, t] of [['RTX 4060', 'RTX 4060 8GB 팝니다'], ['RTX 4060', 'RTX 4060 8G'], ['RTX 4060 Ti', '4060Ti RTX 4060 Ti 팔아요'], ['라이젠 5600X', '라이젠 5600X 박스']]) assert.equal(why(q, t), '', t);
+});

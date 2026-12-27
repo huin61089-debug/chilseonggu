@@ -6,18 +6,20 @@
   const wide = matchMedia('(min-width: 900px)');
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const safeUrl = u => /^https?:\/\//i.test(u || '') ? u : '';
-  const won = n => Math.abs(n) >= 10000 ? `${(Math.round(n / 1000) / 10).toLocaleString('ko-KR')}만 원` : `${n.toLocaleString('ko-KR')}원`;
+  const won = n => Math.abs(n) >= 10000 ? `${(Math.round(n / 1000) / 10).toLocaleString('ko-KR')}만\u00a0원` : `${n.toLocaleString('ko-KR')}원`;
   const man = n => `${Math.round(n / 10000).toLocaleString('ko-KR')}만`;
   const slotOf = id => C.SLOTS.find(s => s.id === id);
   const partOf = slot => C.part(slot, S.ids[slot]);
   const price = p => C.priceOf(p, S.market);
 
-  const fresh = id => ({ preset: id, budget: 800000, ids: { ...C.PRESETS.find(p => p.id === id).parts }, size: 'mATX', got: {}, market: {}, checks: {}, town: '', uses: [], level: 1, own: {}, goods: { q: '', cat: '', max: 0, list: [], price: {} } });
-  let S = load(), view = 'ask', openSlot = null, pasted = '', results = null, popped = '', cameFromList = false;
+  const fresh = id => ({ preset: id, budget: 800000, ids: { ...C.PRESETS.find(p => p.id === id).parts }, size: 'mATX', got: {}, market: {}, checks: {}, town: '', uses: [], level: 1, own: {}, goods: { q: '', cat: '', max: 0, page: '', list: [], price: {} } });
+  let S = load(), view = '', group = '', arrive = false, openSlot = null, pasted = '', results = null, popped = '', cameFromList = false;
 
   function load() {
     try {
       const s = { ...fresh('fhd'), ...JSON.parse(localStorage.getItem(KEY)) };
+      const kind = x => { if (x.cat && !C.goodsOf(x.cat).id) x.cat = C.guessGoods(x.q); }; // 예전 종류 이름을 새 이름으로 바꾼다
+      kind(s.goods); s.goods.list.forEach(kind);
       if (C.SLOTS.every(x => C.part(x.id, s.ids[x.id]))) return s;
     } catch { /* 저장된 것이 없거나 깨졌으면 새로 시작 */ }
     return fresh('fhd');
@@ -39,22 +41,32 @@
       <ellipse cx="13.6" cy="9.4" rx="7.6" ry="4.1" transform="rotate(-32 13.6 9.4)" fill="url(#o-shine)"/>
       <path d="M10 32.5a16 16 0 0 0 20 0" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="1.6" stroke-linecap="round"/></svg>`;
   }
+  const icon = id => `<svg viewBox="0 0 24 24" aria-hidden="true">${C.ICON[id]}</svg>`;
+  const iconOrb = id => `<svg class="orb" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="url(#o-body)"/>
+      <g transform="translate(8.6 9.2) scale(.95)" fill="none" stroke="#8f0f0b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${C.ICON[id]}</g>
+      <ellipse cx="12.6" cy="8.2" rx="6.6" ry="3.3" transform="rotate(-34 12.6 8.2)" fill="url(#o-shine)"/></svg>`;
   const numberOf = slot => C.SLOTS.findIndex(s => s.id === slot) + 1;
   const stateOf = slot => partOf(slot).none ? 'full' : !S.got[slot] ? 'empty' : S.got[slot].bought ? 'full' : 'pick';
   const orb = slot => orbSvg(numberOf(slot), stateOf(slot));
 
   // ── 맨 위 하늘 ────────────────────────────────────────────
   const HEAD = {
+    home: ['중고, 무엇을 찾으세요?', '당근, 번개장터, 중고나라 검색을 열어 드립니다.', 4],
+    pc: ['컴퓨터', 'PC를 맞추거나, 부품과 노트북을 찾습니다.', 1],
+    it: ['IT기기', '종류를 고르거나 이름을 적으세요.', 2],
+    elec: ['가전', '종류를 고르거나 이름을 적으세요.', 3],
+    life: ['생활', '종류를 고르거나 이름을 적으세요.', 6],
+    safe: ['판매자 사기 조회', '돈을 보내기 전에 피해 신고가 있는지 확인하세요.', 7],
     ask: ['무엇을 할지만 고르세요', '컴퓨터를 몰라도 됩니다. 필요한 사양과 중고로 살 때 드는 돈을 알려 드립니다.', 4],
     swap: ['지금 PC에서 얼마면 될까?', '바꿔야 할 부품만 골라, 쓰던 부품을 판 값까지 빼고 계산합니다.', 2],
     deal: ['꿀매물을 찾아봅시다', '시세보다 싼 매물만 골라 열고, 마음에 드는 글이 살 만한지 확인합니다.', 7],
-    find: ['중고라면 무엇이든 찾기', '휴대폰, 가전, 가구도 이름만 적으면 세 곳에서 찾아 드립니다.', 5],
+    find: ['무엇이든 찾기', '카테고리에 없는 물건도 이름만 적으면 됩니다.', 5],
   };
   function renderSky() {
-    const sky = $('sky'), balls = view === 'build';
-    sky.className = `sky ${balls ? 'balls' : 'plain'}`;
+    const sky = $('sky'), balls = view === 'build', head = HEAD[view === 'find' ? group || 'find' : view];
+    sky.className = `sky ${balls ? 'balls' : 'plain'} ${view === 'home' ? 'front' : ''}`; $('h-form').hidden = view !== 'home';
     $('orbs').hidden = !balls; $('art').hidden = balls;
-    if (!balls) { [$('headline').textContent, $('subline').textContent] = HEAD[view]; $('art').innerHTML = orbSvg(HEAD[view][2], 'full'); return; }
+    if (!balls) { [$('headline').textContent, $('subline').textContent] = head; $('art').innerHTML = orbSvg(head[2], 'full'); return; }
     const main = C.SLOTS.filter(s => !s.extra), have = main.filter(s => stateOf(s.id) !== 'empty').length, all = main.every(s => stateOf(s.id) === 'full'), plan = C.budgetPlan(S.budget, S.ids, S.got, S.market);
     $('headline').textContent = all ? '칠성구를 모두 모았습니다' : have === 7 ? '구슬 7개를 모두 찾았습니다' : have ? `구슬 7개 중 ${have}개를 찾았습니다` : '구슬 7개를 모으면 PC가 완성됩니다';
     $('subline').textContent = plan.left < 0 ? `고른 매물이 예산보다 ${won(-plan.left)} 많습니다.`
@@ -132,7 +144,7 @@
     const text = $('q-text').value, r = quick = C.checkPC(text, S.market) || C.quickCheck(text, S.ids, S.market), box = $('q-result');
     if (!r) { box.innerHTML = ''; return; }
     if (r.pc) { box.innerHTML = pcHtml(r); return; }
-    if (r.none) { box.innerHTML = '<div class="verdict"><h3>어떤 부품인지 모르겠습니다</h3><p>RTX 3060 Ti, 라이젠 5600처럼 제품 이름이 든 글을 붙여넣어 주세요. PC 부품이 아니면 <a href="#find">찾기</a>에서 비교할 수 있습니다.</p></div>'; return; }
+    if (r.none) { box.innerHTML = '<div class="verdict"><h3>어떤 부품인지 모르겠습니다</h3><p>RTX 3060 Ti, 라이젠 5600처럼 제품 이름이 든 글을 붙여넣어 주세요. PC 부품이 아니면 <a href="#home">다른 카테고리</a>에서 찾아 비교할 수 있습니다.</p></div>'; return; }
     const flags = r.flags.length ? `<ul>${r.flags.map(f => `<li>${f}</li>`).join('')}</ul>` : '';
     if (r.why) { box.innerHTML = `<div class="verdict"><h3>${WHY[r.why] || '비교할 수 없는 글입니다'}</h3><p>${esc(r.part.name)} 하나만 정상으로 파는 글이 아니라서 시세와 비교하지 않았습니다.</p>${flags}</div>`; return; }
     if (!r.price) { box.innerHTML = `<div class="verdict"><h3>가격도 알려 주세요</h3><p>${esc(r.part.name)} 글로 보입니다. 25만원처럼 가격을 함께 적어 주세요.</p>${flags}</div>`; return; }
@@ -177,24 +189,59 @@
       <p class="note">당근은 가격을 미리 정할 수 없어 전체가 열립니다. 시세보다 12% 이상 싼 가격을 꿀매물로 봅니다.</p>`;
   }
 
-  // ── 찾기: 휴대폰, 가전 등 PC가 아닌 물건 ─────────────────────
+  // ── 홈과 카테고리 ─────────────────────────────────────────
+  const TOOLS = [['ask', '추천받기', '할 일만 고르면 사양과 값이 나옵니다'], ['build', '모으기', '부품 7개를 중고로 하나씩 모읍니다'], ['swap', '갈아타기', '지금 PC에서 얼마가 더 드는지 봅니다'], ['deal', '꿀매물', '이 글이 살 만한지 확인합니다']];
+  const look = (href, name, desc, act, out) => `<li><a href="${href}" ${out ? 'target="_blank" rel="noopener noreferrer"' : ''}><b>${name}</b><small>${desc}</small><i>${act}</i></a></li>`;
+  function renderMenu() {
+    $('tabs').innerHTML = [['home', '홈', 'house'], ...C.GROUPS.map(g => [g.id, g.name, g.id])].map(([id, name, pic]) => `<a href="#${id}">${icon(pic)}${name}</a>`).join('');
+    $('safe-link').innerHTML = `${icon('safe')}사기 조회`;
+    $('subtabs').innerHTML = TOOLS.map(([id, name]) => `<a href="#${id}">${icon(id)}${name}</a>`).join('');
+    $('h-groups').innerHTML = C.GROUPS.map(g => `<li><a href="#${g.id}">${iconOrb(g.id)}<span><b>${g.name}</b><small>${g.desc}</small></span></a></li>`).join('');
+    $('g-tools').innerHTML = `<h2>PC 맞추기</h2><ul class="tools">${TOOLS.map(([id, name, desc]) => `<li><a href="#${id}">${icon(id)}<b>${name}</b><small>${desc}</small></a></li>`).join('')}</ul>`;
+  }
+  function recent(only) {
+    const g = S.goods, rows = g.list.map((x, n) => { // n은 전체 목록에서의 자리다
+      const p = g.price[C.goodsKey(x.q)], kind = C.goodsOf(x.cat);
+      if (only && C.groupOf(x.cat) !== only) return '';
+      return `<li><button type="button" data-goods-open="${n}">${esc(x.q)}<small>${[kind.name, x.max ? `${won(x.max)} 이하` : '', p ? `시세 ${won(p.price)}` : ''].filter(Boolean).join(', ')}</small></button><button type="button" data-goods-drop="${n}" aria-label="${esc(x.q)} 지우기">지움</button></li>`;
+    }).join('');
+    return rows && `<h2>최근 찾은 물건</h2><ul class="recent">${rows}</ul>`;
+  }
+  function renderHome() {
+    const main = C.SLOTS.filter(s => !s.extra), have = main.filter(s => stateOf(s.id) !== 'empty').length;
+    $('h-more').innerHTML = `<h2>살 때 도움</h2><ul class="look">${Object.keys(S.got).length ? look('#build', '모으던 PC 이어서 하기', `구슬 7개 중 ${have}개를 찾았습니다.`, '열기') : ''}
+      ${look('#ask', 'PC 사양 추천받기', '게임이나 할 일만 고르면 됩니다.', '열기')}${look('#deal', 'PC 매물이 살 만한지 보기', '글을 붙여넣으면 시세와 비교합니다.', '열기')}
+      ${look('#safe', '판매자 사기 조회', '전화번호나 계좌번호로 피해 신고를 찾습니다.', '열기')}</ul>`;
+    $('h-recent').innerHTML = recent('');
+  }
   function renderFind() {
-    const g = S.goods, q = g.q.trim(), cat = C.goodsOf(g.cat), known = g.price[C.goodsKey(q)];
+    const g = S.goods, q = g.q.trim(), cat = C.goodsOf(g.cat), known = g.price[C.goodsKey(q)], here = C.GROUPS.find(x => x.id === group);
     if (document.activeElement !== $('g-text')) $('g-text').value = g.q;
     if (document.activeElement !== $('g-max')) $('g-max').value = g.max ? g.max / 10000 : '';
-    $('g-cats').innerHTML = C.GOODS.map(x => `<button type="button" data-goods-cat="${x.id}" aria-pressed="${x.id === g.cat}">${x.name}</button>`).join('');
+    $('g-text').placeholder = cat.terms ? cat.terms[0] : here ? C.goodsOf(here.kinds[0]).terms[0] : '바이올린';
+    $('g-tools').hidden = group !== 'pc'; $('g-compare').hidden = !q; $('g-cats').hidden = !here;
+    $('g-title').textContent = group === 'pc' ? '부품과 기기 찾기' : '물건 찾기'; $('g-title').className = group === 'pc' ? '' : 'sr';
+    $('g-cats').innerHTML = here ? here.kinds.map(k => `<li><button type="button" data-goods-cat="${k}" aria-pressed="${k === g.cat}">${icon(k)}<span>${C.goodsOf(k).name}</span></button></li>`).join('') : '';
     $('g-terms').innerHTML = cat.terms ? `<p class="kind">${cat.name} 예시</p><div class="chips">${cat.terms.map(t => `<button type="button" data-goods-term="${t}" aria-pressed="${t === q}">${t}</button>`).join('')}</div>` : '';
     const range = known && C.dealRange(known.price);
-    $('g-shops').innerHTML = !q ? '<p class="note">물건 이름을 적거나 예시를 누르면 검색 버튼이 나옵니다.</p>'
+    $('g-shops').innerHTML = !q ? `<p class="note">${here && !g.cat ? '종류를 고르면 예시가 나옵니다.' : '이름을 적거나 예시를 누르면 검색 버튼이 나옵니다.'}</p>`
       : `<p class="kind">${esc(q)}${g.max ? `, ${won(g.max)} 이하` : ''}</p><div class="shops">${shopLinks(q, C.goodsRange(g.max))}</div>
         ${known ? `<p class="kind">꿀매물만, ${won(range.max)} 이하</p><div class="shops">${shopLinks(q, range)}</div><p class="note">${known.date}에 매물 ${known.count}개로 확인한 시세 ${won(known.price)}을 기준으로 했습니다.</p>` : ''}
         ${g.max || known ? '<p class="note">당근은 가격을 미리 정할 수 없어 전체가 열립니다.</p>' : ''}
         <button type="button" class="btn plain wide" data-copy="${esc(q)}">검색어 복사 (앱의 키워드 알림에 쓰기)</button>`;
-    $('g-tips').innerHTML = `<h2>${cat.name}, 살 때 확인할 것</h2><ul class="tips">${cat.checks.map(t => `<li>${t}</li>`).join('')}</ul>
-      <ul class="look">${cat.link ? `<li><a href="${cat.link.url}" target="_blank" rel="noopener noreferrer"><b>${cat.link.name}</b><small>${cat.link.desc}</small><i>열기</i></a></li>` : ''}
-      <li><a href="#deal/fraud"><b>판매자 사기 조회</b><small>더치트, 경찰청 등에서 전화번호와 계좌번호를 조회합니다.</small><i>가기</i></a></li></ul>`;
-    $('g-recent').innerHTML = g.list.length ? `<h2>최근 찾은 물건</h2><ul class="recent">${g.list.map((x, n) => { const p = g.price[C.goodsKey(x.q)]; return `<li><button type="button" data-goods-open="${n}">${esc(x.q)}<small>${[x.max ? `${won(x.max)} 이하` : '', p ? `시세 ${won(p.price)}` : ''].filter(Boolean).join(', ') || C.goodsOf(x.cat).name}</small></button><button type="button" data-goods-drop="${n}" aria-label="${esc(x.q)} 지우기">지움</button></li>`; }).join('')}</ul>` : '';
+    $('g-tips').innerHTML = `<h2>${cat.id ? `${cat.name}, 살` : '살'} 때 확인할 것</h2><ul class="tips">${cat.checks.map(t => `<li>${t}</li>`).join('')}</ul>
+      <ul class="look">${cat.link ? look(cat.link.url, cat.link.name, cat.link.desc, '열기', true) : ''}${look('#safe', '판매자 사기 조회', '전화번호나 계좌번호로 피해 신고를 찾습니다.', '열기')}</ul>`;
+    $('g-recent').innerHTML = recent(group);
   }
+  // 카테고리마다 적던 내용을 따로 기억한다.
+  const drafts = {}, pageNow = () => S.goods.page ?? C.groupOf(S.goods.cat);
+  function turnTo(page, next) {
+    const g = S.goods; if (pageNow() === page && !next) return;
+    drafts[pageNow()] = { q: g.q, cat: g.cat, max: g.max };
+    Object.assign(g, next || drafts[page] || { q: '', cat: '', max: 0 }, { page });
+    $('g-paste').value = ''; $('g-result').innerHTML = ''; save();
+  }
+  function jump({ q, cat, max }) { const page = C.groupOf(cat); turnTo(page, { q, cat, max }); arrive = true; go(page || 'find'); }
   function keepGoods() {
     const g = S.goods, q = g.q.trim(), key = C.goodsKey(q); if (!q) return;
     g.list = [{ q, cat: g.cat, max: g.max }, ...g.list.filter(x => C.goodsKey(x.q) !== key)].slice(0, 10);
@@ -260,13 +307,15 @@
           <label class="field"><span>메모</span><input name="title" autocomplete="off" placeholder="판매자, 상태"></label>
           <label class="field full"><span>매물 주소 (없어도 됨)</span><input name="url" type="url" autocomplete="off"></label>
           <button class="btn plain full">찜하기</button></form></section>
-      <section><h3>돈 보내기 전에 확인하기</h3><a class="btn plain" href="#deal/fraud">판매자 사기 조회</a><ul class="checks">${s.checks.map((t, n) => `<li><label><input type="checkbox" data-check="${s.id}-${n}" ${S.checks[`${s.id}-${n}`] ? 'checked' : ''}><span>${esc(t)}</span></label></li>`).join('')}</ul></section>`}`;
+      <section><h3>돈 보내기 전에 확인하기</h3><a class="btn plain" href="#safe">판매자 사기 조회</a><ul class="checks">${s.checks.map((t, n) => `<li><label><input type="checkbox" data-check="${s.id}-${n}" ${S.checks[`${s.id}-${n}`] ? 'checked' : ''}><span>${esc(t)}</span></label></li>`).join('')}</ul></section>`}`;
   }
 
-  // ── 화면 바꾸기: 주소의 #ask, #build/gpu 를 따른다 ───────────
-  const VIEWS = ['ask', 'build', 'swap', 'deal', 'find'];
+  // ── 화면 바꾸기: 주소의 #it, #ask, #build/gpu 를 따른다 ───────
+  const FOOT = { all: '칠성구는 매물을 모아 두지 않습니다. 버튼을 누르면 각 사이트의 검색 화면이 열립니다.', pc: `국내 시세는 ${C.REF.date}에 중고 부품 업체의 매입가와 판매가, 개인 매물 가격을 보고 정한 값입니다. 어림값은 비슷한 제품으로 짐작한 값이라 더 부정확합니다. 부품 화면에서 매물을 붙여넣으면 지금 시세로 바뀝니다. 성능 비교도 어림한 것이라 게임마다 다를 수 있습니다.` };
+  const VIEWS = ['home', 'ask', 'build', 'swap', 'deal', 'find', 'safe'], isTool = v => TOOLS.some(x => x[0] === v);
   function render() {
     renderSky(); syncNeeds();
+    if (view === 'home') renderHome();
     if (view === 'ask') renderAsk();
     if (view === 'swap') renderSwap();
     if (view === 'deal') { renderQuick(); renderRadar(); }
@@ -274,21 +323,26 @@
     if (view === 'build') { renderBuild(); renderDetail(); }
   }
   function route() {
-    const [v, slot] = location.hash.slice(1).split('/'), before = view, wasOpen = document.body.classList.contains('open');
-    view = VIEWS.includes(v) ? v : Object.keys(S.got).length ? 'build' : 'ask';
+    const [v, slot] = location.hash.slice(1).split('/'), before = view + group, wasOpen = document.body.classList.contains('open');
+    if (v === 'deal' && slot === 'fraud') { location.replace('#safe'); return; } // 예전 주소
+    group = C.GROUPS.some(g => g.id === v) ? v : '';
+    view = group ? 'find' : VIEWS.includes(v) ? v : 'home';
+    if (view === 'find') turnTo(group);
     const next = view === 'build' ? (slotOf(slot) ? slot : wide.matches ? openSlot || 'gpu' : null) : null;
     if (next !== openSlot) { pasted = ''; results = null; }
     const last = openSlot; openSlot = next;
     VIEWS.forEach(x => { $(`v-${x}`).hidden = x !== view; });
-    $$('.tabs a').forEach(a => a.getAttribute('href') === `#${view}` ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+    const tab = isTool(view) ? 'pc' : view === 'find' ? group || 'home' : view;
+    $$('.tabs a, .subtabs a, .safe').forEach(a => [`#${tab}`, `#${view}`].includes(a.getAttribute('href')) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+    $('subtabs').hidden = !isTool(view); $('foot').textContent = isTool(view) ? FOOT.pc : FOOT.all;
     const opened = view === 'build' && !!slotOf(slot);
     document.body.classList.toggle('open', opened);
     render();
     if (opened) { $('detail').scrollTop = 0; $('detail').focus({ preventScroll: true }); }
     else if (wasOpen && view === 'build') { const row = document.querySelector(`.row[data-open="${last}"]`); if (row) row.focus({ preventScroll: true }); }
-    else if (view === 'deal' && slot === 'fraud') { $('fraud').scrollIntoView(); $('f-number').focus({ preventScroll: true }); }
-    else if (before !== view) { scrollTo(0, 0); $('headline').focus({ preventScroll: true }); }
-    document.title = `${$('headline').textContent} | 칠성구`;
+    else if (arrive && group === 'pc') $('g-box').scrollIntoView(); // PC 맞추기 카드 아래에 있어 바로 보여 준다
+    else if (arrive || before !== view + group) { scrollTo(0, 0); $('headline').focus({ preventScroll: true }); }
+    arrive = false; document.title = `${$('headline').textContent} | 칠성구`;
   }
   const go = hash => { if (location.hash === `#${hash}`) route(); else location.hash = hash; };
   function closeDetail() { if (cameFromList) { cameFromList = false; history.back(); } else go('build'); }
@@ -344,8 +398,8 @@
     }
     else if (d.goodsCat) setGoods(S.goods.cat === d.goodsCat ? { cat: '' } : { cat: d.goodsCat, q: C.guessGoods(S.goods.q) === d.goodsCat ? S.goods.q : '' });
     else if (d.goodsTerm) setGoods({ q: d.goodsTerm });
-    else if (d.goodsOpen) { setGoods(S.goods.list[+d.goodsOpen]); $('g-paste').value = ''; scrollTo(0, 0); }
-    else if (d.goodsDrop) { const [x] = S.goods.list.splice(+d.goodsDrop, 1); delete S.goods.price[C.goodsKey(x.q)]; save(); renderFind(); }
+    else if (d.goodsOpen) jump(S.goods.list[+d.goodsOpen]);
+    else if (d.goodsDrop) { const [x] = S.goods.list.splice(+d.goodsDrop, 1); delete S.goods.price[C.goodsKey(x.q)]; save(); render(); }
     else if ('goodsJudge' in d) {
       const g = S.goods, q = g.q.trim(), key = C.goodsKey(q);
       if (!q) { toast('위에 물건 이름을 먼저 적어 주세요.'); $('g-text').focus(); return; }
@@ -395,6 +449,11 @@
   });
   $('budget').addEventListener('blur', () => { renderBuild(); renderDetail(); });
   document.addEventListener('submit', e => {
+    if (e.target.id === 'h-form') {
+      e.preventDefault();
+      const q = $('h-text').value.trim(); if (!q) { $('h-text').focus(); return; }
+      $('h-text').value = ''; $('h-text').blur(); jump({ q, cat: C.guessGoods(q), max: 0 }); return;
+    }
     if (e.target.id !== 'd-manual') return;
     e.preventDefault();
     const f = new FormData(e.target), n = Number(String(f.get('price')).replace(/[^\d.]/g, ''));
@@ -405,7 +464,6 @@
   addEventListener('hashchange', route);
   wide.addEventListener('change', route);
 
-  $('foot').textContent = `국내 시세는 ${C.REF.date}에 중고 부품 업체의 매입가와 판매가, 개인 매물 가격을 보고 정한 값입니다. 어림값은 비슷한 제품으로 짐작한 값이라 더 부정확합니다. 부품 화면에서 매물을 붙여넣으면 지금 시세로 바뀝니다. 성능 비교도 어림한 것이라 게임마다 다를 수 있습니다.`;
-  buildNeeds(); renderOwn(); renderFraud(); route();
+  buildNeeds(); renderOwn(); renderFraud(); renderMenu(); route();
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
