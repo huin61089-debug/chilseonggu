@@ -117,3 +117,13 @@ test('카테고리: PC 부품은 Ti, Super, X가 붙으면 다른 제품으로 �
   for (const [q, t] of [['RTX 4060', 'RTX 4060 Ti 8G'], ['RTX 4070', 'RTX4070 슈퍼'], ['RTX 4070', 'RTX 4070super'], ['라이젠 5600', '라이젠 5600X'], ['라이젠 5600', '라이젠 5600G'], ['라이젠 5700X', '라이젠 5700X3D'], ['RX 6700', 'RX 6700 XT']]) assert.equal(why(q, t), '다른 제품', t);
   for (const [q, t] of [['RTX 4060', 'RTX 4060 8GB 팝니다'], ['RTX 4060', 'RTX 4060 8G'], ['RTX 4060 Ti', '4060Ti RTX 4060 Ti 팔아요'], ['라이젠 5600X', '라이젠 5600X 박스']]) assert.equal(why(q, t), '', t);
 });
+
+test('찾기: 갤럭시를 빼고 적어도 휴대폰으로 알아보고, 모르는 이름은 지우지 않는다', () => {
+  for (const q of ['S26 울트라 512', 's25 자급제', 'S24', 'S25+ 256']) assert.equal(C.guessGoods(q), 'phone', q);
+  assert.equal(C.guessGoods('갤럭시탭 S10 울트라'), 'tablet');
+  assert.notEqual(C.guessGoods('삼성 S27AG500 모니터'), 'phone');
+  assert.equal(why('S26 울트라 512', '갤럭시 S26 울트라 512GB 자급제'), '');
+  assert.equal(C.keepName('S26 울트라 512', 'phone'), 'S26 울트라 512');
+  assert.equal(C.keepName('바이올린', 'baby'), '바이올린');
+  assert.equal(C.keepName('아이폰 15', 'tablet'), '');
+});

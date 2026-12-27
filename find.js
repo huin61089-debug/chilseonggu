@@ -5,7 +5,7 @@
   const RECALL = { name: '리콜 제품인지 보기', desc: '제품안전정보센터에서 리콜된 제품을 찾습니다.', url: 'https://www.safetykorea.kr/' };
   // re: 검색어로 종류를 알아낸다. models: 프로, 플러스처럼 뒤에 붙는 말이 다르면 다른 제품으로 본다.
   const GOODS = [
-    { id: 'phone', name: '휴대폰', models: true, re: /아이폰|iphone|갤럭시\s*(s|z|a|노트|폴드|플립)|플립|폴드|픽셀|휴대폰|스마트폰|공기계/i, terms: ['아이폰 16', '아이폰 15 프로', '갤럭시 S25', '갤럭시 Z플립6'],
+    { id: 'phone', name: '휴대폰', models: true, re: /아이폰|iphone|(?<!탭\s*)(?<![a-z0-9])s[12]\d\s*(?:울트라|플러스|엣지|자급제|ultra|plus|edge|fe|\+|\d{3}|$)|갤럭시\s*(s|z|a|노트|폴드|플립)|플립|폴드|픽셀|휴대폰|스마트폰|공기계/i, terms: ['아이폰 16', '아이폰 15 프로', '갤럭시 S25', '갤럭시 Z플립6'],
       checks: ['잃어버렸거나 도난당한 폰인지 조회하세요. *#06#을 누르면 나오는 IMEI 번호가 필요합니다.', '할부금과 밀린 요금이 없는지 물어보세요. 나중에 사용이 막힐 수 있습니다.', '애플, 구글, 삼성 계정에서 로그아웃하고 초기화했는지 확인하세요.', '배터리 상태, 화면 잔상, 카메라, 통화를 그 자리에서 확인하세요.'],
       link: { name: '분실·도난 휴대폰 조회', desc: 'IMEI 번호로 신고된 폰인지 봅니다.', url: 'https://www.imei.kr/user/inquire/contents/lostInquireFree.do' } },
     { id: 'tablet', name: '태블릿', models: true, re: /아이패드|ipad|갤럭시\s*탭|갤탭|태블릿/i, terms: ['아이패드 에어', '아이패드 프로 11', '갤럭시탭 S9'],
@@ -71,6 +71,8 @@
   ];
   const groupOf = kind => { const g = GROUPS.find(x => x.kinds.includes(kind)); return g ? g.id : ''; };
   const goodsOf = id => GOODS.find(g => g.id === id) || ANY;
+  // 종류를 바꿔 누를 때: 다른 종류의 물건 이름이면 비우고, 무엇인지 모르는 이름이면 적은 그대로 둔다.
+  const keepName = (q, kind) => { const g = guessGoods(q); return !g || g === kind ? q : ''; };
   const guessGoods = q => { const g = GOODS.find(x => x.re.test(q)); return g ? g.id : ''; };
 
   // ── 검색어와 제목 맞추기 ─────────────────────────────────────
@@ -112,5 +114,5 @@
   // 가격 조건: 시세를 알면 꿀매물 가격, 모르면 적어 준 최대 가격까지. 1,000원 밑은 장난 글이라 뺀다.
   const goodsRange = max => max > 0 ? { min: 1000, max } : null;
 
-  Object.assign(C, { GOODS, GROUPS, groupOf, goodsOf, guessGoods, goodsItem, goodsKey, goodsRange });
+  Object.assign(C, { GOODS, GROUPS, groupOf, goodsOf, guessGoods, keepName, goodsItem, goodsKey, goodsRange });
 })(typeof window === 'undefined' ? globalThis : window);

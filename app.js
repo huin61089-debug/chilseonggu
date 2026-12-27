@@ -404,7 +404,7 @@
       if (results.enough) { S.market[p.id] = { price: results.median, count: results.count, date: new Date().toLocaleDateString('sv') }; save(); renderSky(); renderBuild(); }
       $('d-result').innerHTML = resultHtml(results);
     }
-    else if (d.goodsCat) setGoods(S.goods.cat === d.goodsCat ? { cat: '' } : { cat: d.goodsCat, q: C.guessGoods(S.goods.q) === d.goodsCat ? S.goods.q : '' });
+    else if (d.goodsCat) setGoods(S.goods.cat === d.goodsCat ? { cat: '' } : { cat: d.goodsCat, q: C.keepName(S.goods.q, d.goodsCat) });
     else if (d.goodsTerm) setGoods({ q: d.goodsTerm });
     else if (d.goodsOpen) jump(S.goods.list[+d.goodsOpen]);
     else if (d.goodsDrop) { const [x] = S.goods.list.splice(+d.goodsDrop, 1); delete S.goods.price[C.goodsKey(x.q)]; save(); render(); }
