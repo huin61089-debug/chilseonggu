@@ -51,20 +51,20 @@
 
   // ── 맨 위 하늘 ────────────────────────────────────────────
   const HEAD = {
-    home: ['중고, 무엇을 찾으세요?', '당근, 번개장터, 중고나라 검색을 열어 드립니다.', 4],
+    home: ['중고, 무엇을 찾으세요?', '구슬을 고르거나 이름을 적으면 당근, 번개장터, 중고나라 검색을 열어 드립니다.', 4],
     pc: ['컴퓨터', 'PC를 맞추거나, 부품과 노트북을 찾습니다.', 1],
     it: ['IT기기', '종류를 고르거나 이름을 적으세요.', 2],
     elec: ['가전', '종류를 고르거나 이름을 적으세요.', 3],
-    life: ['생활', '종류를 고르거나 이름을 적으세요.', 6],
+    life: ['생활', '종류를 고르거나 이름을 적으세요.', 4],
     safe: ['판매자 사기 조회', '돈을 보내기 전에 피해 신고가 있는지 확인하세요.', 7],
-    ask: ['무엇을 할지만 고르세요', '컴퓨터를 몰라도 됩니다. 필요한 사양과 중고로 살 때 드는 돈을 알려 드립니다.', 4],
+    ask: ['무엇을 할지만 고르세요', '컴퓨터를 몰라도 됩니다. 필요한 사양과 중고로 살 때 드는 돈을 알려 드립니다.', 5],
     swap: ['지금 PC에서 얼마면 될까?', '바꿔야 할 부품만 골라, 쓰던 부품을 판 값까지 빼고 계산합니다.', 2],
-    deal: ['꿀매물을 찾아봅시다', '시세보다 싼 매물만 골라 열고, 마음에 드는 글이 살 만한지 확인합니다.', 7],
+    deal: ['꿀매물을 찾아봅시다', '시세보다 싼 매물만 골라 열고, 마음에 드는 글이 살 만한지 확인합니다.', 6],
     find: ['무엇이든 찾기', '카테고리에 없는 물건도 이름만 적으면 됩니다.', 5],
   };
   function renderSky() {
     const sky = $('sky'), balls = view === 'build', head = HEAD[view === 'find' ? group || 'find' : view];
-    sky.className = `sky ${balls ? 'balls' : 'plain'} ${view === 'home' ? 'front' : ''}`; $('h-form').hidden = view !== 'home';
+    sky.className = `sky ${balls ? 'balls' : 'plain'} ${view === 'home' ? 'front' : ''}`; $('h-form').hidden = $('h-groups').hidden = view !== 'home';
     $('orbs').hidden = !balls; $('art').hidden = balls;
     if (!balls) { [$('headline').textContent, $('subline').textContent] = head; $('art').innerHTML = orbSvg(head[2], 'full'); return; }
     const main = C.SLOTS.filter(s => !s.extra), have = main.filter(s => stateOf(s.id) !== 'empty').length, all = main.every(s => stateOf(s.id) === 'full'), plan = C.budgetPlan(S.budget, S.ids, S.got, S.market);
@@ -196,8 +196,9 @@
     $('tabs').innerHTML = [['home', '홈', 'house'], ...C.GROUPS.map(g => [g.id, g.name, g.id])].map(([id, name, pic]) => `<a href="#${id}">${icon(pic)}${name}</a>`).join('');
     $('safe-link').innerHTML = `${icon('safe')}사기 조회`;
     $('subtabs').innerHTML = TOOLS.map(([id, name]) => `<a href="#${id}">${icon(id)}${name}</a>`).join('');
-    $('h-groups').innerHTML = C.GROUPS.map(g => `<li><a href="#${g.id}">${iconOrb(g.id)}<span><b>${g.name}</b><small>${g.desc}</small></span></a></li>`).join('');
-    $('g-tools').innerHTML = `<h2>PC 맞추기</h2><ul class="tools">${TOOLS.map(([id, name, desc]) => `<li><a href="#${id}">${icon(id)}<b>${name}</b><small>${desc}</small></a></li>`).join('')}</ul>`;
+    $('h-groups').innerHTML = [...C.GROUPS.map(g => [g.id, g.name, g.desc]), ['ask', 'PC 추천'], ['deal', '꿀매물'], ['safe', '사기 조회']]
+      .map(([id, name, desc], i) => `<li class="${desc ? 'lg' : 'sm'}" style="--n:${i}"><a href="#${id}">${orbSvg(i + 1, 'full')}<b>${name}</b>${desc ? `<small>${desc}</small>` : ''}</a></li>`).join('');
+    $('g-tools').innerHTML = `<h2>PC 맞추기</h2><ul class="tools">${TOOLS.map(([id, name, desc]) => `<li><a href="#${id}">${iconOrb(id)}<b>${name}</b><small>${desc}</small></a></li>`).join('')}</ul>`;
   }
   function recent(only) {
     const g = S.goods, rows = g.list.map((x, n) => { // n은 전체 목록에서의 자리다
@@ -209,9 +210,7 @@
   }
   function renderHome() {
     const main = C.SLOTS.filter(s => !s.extra), have = main.filter(s => stateOf(s.id) !== 'empty').length;
-    $('h-more').innerHTML = `<h2>살 때 도움</h2><ul class="look">${Object.keys(S.got).length ? look('#build', '모으던 PC 이어서 하기', `구슬 7개 중 ${have}개를 찾았습니다.`, '열기') : ''}
-      ${look('#ask', 'PC 사양 추천받기', '게임이나 할 일만 고르면 됩니다.', '열기')}${look('#deal', 'PC 매물이 살 만한지 보기', '글을 붙여넣으면 시세와 비교합니다.', '열기')}
-      ${look('#safe', '판매자 사기 조회', '전화번호나 계좌번호로 피해 신고를 찾습니다.', '열기')}</ul>`;
+    $('h-more').innerHTML = Object.keys(S.got).length ? `<h2>모으던 PC</h2><ul class="look">${look('#build', `구슬 7개 중 ${have}개를 찾았습니다`, '남은 부품을 이어서 모읍니다.', '열기')}</ul>` : '';
     $('h-recent').innerHTML = recent('');
   }
   function renderFind() {
@@ -221,12 +220,12 @@
     $('g-text').placeholder = cat.terms ? cat.terms[0] : here ? C.goodsOf(here.kinds[0]).terms[0] : '바이올린';
     $('g-tools').hidden = group !== 'pc'; $('g-compare').hidden = !q; $('g-cats').hidden = !here;
     $('g-title').textContent = group === 'pc' ? '부품과 기기 찾기' : '물건 찾기'; $('g-title').className = group === 'pc' ? '' : 'sr';
-    $('g-cats').innerHTML = here ? here.kinds.map(k => `<li><button type="button" data-goods-cat="${k}" aria-pressed="${k === g.cat}">${icon(k)}<span>${C.goodsOf(k).name}</span></button></li>`).join('') : '';
+    $('g-cats').innerHTML = here ? here.kinds.map(k => `<li><button type="button" data-goods-cat="${k}" aria-pressed="${k === g.cat}">${iconOrb(k)}<span>${C.goodsOf(k).name}</span></button></li>`).join('') : '';
     $('g-terms').innerHTML = cat.terms ? `<p class="kind">${cat.name} 예시</p><div class="chips">${cat.terms.map(t => `<button type="button" data-goods-term="${t}" aria-pressed="${t === q}">${t}</button>`).join('')}</div>` : '';
     const range = known && C.dealRange(known.price);
-    $('g-shops').innerHTML = !q ? `<p class="note">${here && !g.cat ? '종류를 고르면 예시가 나옵니다.' : '이름을 적거나 예시를 누르면 검색 버튼이 나옵니다.'}</p>`
-      : `<p class="kind">${esc(q)}${g.max ? `, ${won(g.max)} 이하` : ''}</p><div class="shops">${shopLinks(q, C.goodsRange(g.max))}</div>
-        ${known ? `<p class="kind">꿀매물만, ${won(range.max)} 이하</p><div class="shops">${shopLinks(q, range)}</div><p class="note">${known.date}에 매물 ${known.count}개로 확인한 시세 ${won(known.price)}을 기준으로 했습니다.</p>` : ''}
+    $('g-go').innerHTML = q ? `<p>${esc(q)}${g.max ? `, ${won(g.max)} 이하` : ''}</p><div class="shops">${shopLinks(q, C.goodsRange(g.max))}</div>` : '';
+    $('g-shops').innerHTML = !q ? `<p class="note">${here && !g.cat ? '구슬을 누르면 예시가 나옵니다.' : '이름을 적거나 예시를 누르면 검색 버튼이 나옵니다.'}</p>`
+      : `${known ? `<p class="kind">꿀매물만, ${won(range.max)} 이하</p><div class="shops">${shopLinks(q, range)}</div><p class="note">${known.date}에 매물 ${known.count}개로 확인한 시세 ${won(known.price)}을 기준으로 했습니다.</p>` : ''}
         ${g.max || known ? '<p class="note">당근은 가격을 미리 정할 수 없어 전체가 열립니다.</p>' : ''}
         <button type="button" class="btn plain wide" data-copy="${esc(q)}">검색어 복사 (앱의 키워드 알림에 쓰기)</button>`;
     $('g-tips').innerHTML = `<h2>${cat.id ? `${cat.name}, 살` : '살'} 때 확인할 것</h2><ul class="tips">${cat.checks.map(t => `<li>${t}</li>`).join('')}</ul>
@@ -321,7 +320,15 @@
     if (view === 'deal') { renderQuick(); renderRadar(); }
     if (view === 'find') renderFind();
     if (view === 'build') { renderBuild(); renderDetail(); }
+    renderPeek();
   }
+  // 휴대폰에서 결과가 화면 밖에 있으면 메뉴 위에 값을 띄운다.
+  function renderPeek() {
+    const box = { ask: 'ask-result', swap: 'swap-result' }[view], sum = box && $(box).querySelector('.sum');
+    $('peek').hidden = !sum || $(box).getBoundingClientRect().top < innerHeight - 120;
+    if (sum) $('peek').innerHTML = `<span>${sum.textContent}</span><b>결과 보기</b>`;
+  }
+  const watch = new IntersectionObserver(renderPeek, { rootMargin: '0px 0px -120px' });
   function route() {
     const [v, slot] = location.hash.slice(1).split('/'), before = view + group, wasOpen = document.body.classList.contains('open');
     if (v === 'deal' && slot === 'fraud') { location.replace('#safe'); return; } // 예전 주소
@@ -365,9 +372,10 @@
       if (n && navigator.clipboard) navigator.clipboard.writeText(n).then(() => toast('번호를 복사했습니다. 열린 화면에 붙여넣으세요.'), () => toast('번호를 직접 옮겨 적어 주세요.'));
       return;
     }
-    if (e.target.closest('#g-shops a')) { keepGoods(); setTimeout(renderFind); return; }
+    if (e.target.closest('#g-go a, #g-shops a')) { keepGoods(); setTimeout(renderFind); return; }
     const b = e.target.closest('button'); if (!b) return;
     const d = b.dataset;
+    if (b.id === 'peek') { $(`${view}-result`).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); return; }
     if (d.open) { cameFromList = !document.body.classList.contains('open'); go(`build/${d.open}`); }
     else if ('close' in d) closeDetail();
     else if (d.use) { S.uses = S.uses.includes(d.use) ? S.uses.filter(x => x !== d.use) : [...S.uses, d.use]; update(); }
@@ -464,6 +472,7 @@
   addEventListener('hashchange', route);
   wide.addEventListener('change', route);
 
-  buildNeeds(); renderOwn(); renderFraud(); renderMenu(); route();
+  buildNeeds(); renderOwn(); renderFraud(); renderMenu(); $('own-fill').open = wide.matches; route();
+  ['ask-result', 'swap-result'].forEach(id => watch.observe($(id)));
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

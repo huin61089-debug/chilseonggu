@@ -21,8 +21,11 @@
       <stop offset="0" stop-color="#ffd75e"/><stop offset=".5" stop-color="#ff9d1c"/><stop offset=".85" stop-color="#ea6a08"/><stop offset="1" stop-color="#b94703"/>
     </radialGradient>
     <radialGradient id="o-glass" cx=".5" cy=".64" r=".64">
-      <stop offset="0" stop-color="#a9bcd9"/><stop offset=".55" stop-color="#7288ad"/><stop offset="1" stop-color="#41557c"/>
+      <stop offset="0" stop-color="#b9e6ff"/><stop offset=".5" stop-color="#5b9be8"/><stop offset=".88" stop-color="#2a5cb8"/><stop offset="1" stop-color="#1b3f8c"/>
     </radialGradient>
+    <linearGradient id="o-gold" gradientUnits="userSpaceOnUse" x1="0" y1="8" x2="0" y2="100">
+      <stop offset="0" stop-color="var(--gold-1)"/><stop offset="1" stop-color="var(--gold-2)"/>
+    </linearGradient>
     <linearGradient id="o-shine" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset="1" stop-color="#fff" stop-opacity=".05"/>
     </linearGradient>
@@ -42,18 +45,22 @@
       <input id="h-text" type="search" enterkeyhint="search" autocomplete="off" aria-label="찾을 물건 이름" placeholder="아이폰 15 프로 256">
       <button class="btn go">찾기</button>
     </form>
+    <ul class="seven" id="h-groups" aria-label="일곱 구슬 메뉴" hidden></ul>
     <div id="orbs" class="orbs"></div>
     <div id="art" class="art" aria-hidden="true"></div>
   </div>
-  <svg class="cloud" viewBox="0 0 1200 70" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-    <g fill="var(--cloud)"><circle cx="60" cy="62" r="42"/><circle cx="140" cy="54" r="34"/><circle cx="215" cy="66" r="38"/><circle cx="330" cy="72" r="30"/><circle cx="420" cy="58" r="36"/><circle cx="505" cy="46" r="40"/><circle cx="590" cy="64" r="36"/><circle cx="690" cy="72" r="32"/><circle cx="780" cy="58" r="40"/><circle cx="870" cy="68" r="32"/><circle cx="975" cy="52" r="44"/><circle cx="1065" cy="62" r="34"/><circle cx="1150" cy="56" r="40"/><path d="M0 60h1200v12H0z"/></g>
+  <svg class="cloud" viewBox="0 0 2400 116" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <g id="cloud-1">
+    <g fill="url(#o-gold)"><circle cx="20" cy="76" r="36"/><circle cx="165" cy="70" r="36"/><circle cx="228" cy="82" r="28"/><circle cx="378" cy="72" r="36"/><circle cx="446" cy="84" r="28"/><circle cx="602" cy="68" r="38"/><circle cx="674" cy="82" r="28"/><circle cx="822" cy="72" r="36"/><circle cx="892" cy="84" r="28"/><circle cx="1048" cy="70" r="38"/><circle cx="1112" cy="84" r="26"/><circle cx="95" cy="56" r="48"/><circle cx="310" cy="58" r="46"/><circle cx="530" cy="52" r="50"/><circle cx="752" cy="56" r="48"/><circle cx="975" cy="54" r="50"/><circle cx="1170" cy="58" r="46"/><path d="M0 74h1200v42H0z"/></g>
+    <g class="swirl" fill="none" stroke-width="4.5" stroke-linecap="round"><path d="M66 68C62 38 91 22 111 36C127 48 117 70 99 66C87 62 89 46 100 48"/><path d="M281 70C277 40 306 24 326 38C342 50 332 72 314 68C302 64 304 48 315 50"/><path d="M501 64C497 34 526 18 546 32C562 44 552 66 534 62C522 58 524 42 535 44"/><path d="M723 68C719 38 748 22 768 36C784 48 774 70 756 66C744 62 746 46 757 48"/><path d="M946 66C942 36 971 20 991 34C1007 46 997 68 979 64C967 60 969 44 980 46"/><path d="M1141 70C1137 40 1166 24 1186 38C1202 50 1192 72 1174 68C1162 64 1164 48 1175 50"/><path d="M4 62C10 50 28 49 37 61"/><path d="M149 56C155 44 173 43 182 55"/><path d="M362 58C368 46 386 45 395 57"/><path d="M586 54C592 42 610 41 619 53"/><path d="M806 58C812 46 830 45 839 57"/><path d="M1032 56C1038 44 1056 43 1065 55"/></g>
+    <g fill="var(--cloud)"><circle cx="0" cy="100" r="40"/><circle cx="78" cy="96" r="34"/><circle cx="158" cy="102" r="38"/><circle cx="244" cy="96" r="34"/><circle cx="330" cy="102" r="38"/><circle cx="412" cy="95" r="34"/><circle cx="498" cy="102" r="40"/><circle cx="584" cy="96" r="34"/><circle cx="670" cy="102" r="38"/><circle cx="756" cy="95" r="34"/><circle cx="842" cy="102" r="40"/><circle cx="928" cy="96" r="34"/><circle cx="1014" cy="102" r="38"/><circle cx="1102" cy="95" r="36"/><circle cx="1190" cy="101" r="40"/><path d="M0 102h1200v16H0z"/></g>
+    </g>
+    <use href="#cloud-1" x="1200"/>
   </svg>
 </header>
 
 <main class="wrap">
   <section class="view" id="v-home" hidden>
-    <h2 class="sr">카테고리</h2>
-    <ul class="big" id="h-groups"></ul>
     <div class="view two even">
       <section class="step" id="h-more"></section>
       <section class="step" id="h-recent"></section>
@@ -84,8 +91,10 @@
     <div>
       <section class="step">
         <h2>지금 쓰는 PC</h2>
+        <details id="own-fill" open><summary>윈도우 화면의 글자로 한 번에 채우기</summary>
         <p class="note">윈도우 <b>설정 → 시스템 → 정보</b> 화면의 글자를 복사해 붙여넣으면 알아서 채웁니다.</p>
         <textarea id="own-text" rows="3" aria-label="윈도우 시스템 정보" placeholder="프로세서 AMD Ryzen 5 2600&#10;설치된 RAM 16.0GB"></textarea>
+        </details>
         <div id="own" class="own"></div>
       </section>
       <div class="form" data-needs></div>
@@ -125,7 +134,8 @@
           <label class="field"><span>최대 가격</span><span class="money"><input id="g-max" inputmode="decimal" autocomplete="off" aria-label="최대 가격, 만 원 단위. 비워도 됩니다"><b>만 원</b></span></label>
         </div>
         <div id="g-terms"></div>
-        <div id="g-shops" aria-live="polite"></div>
+        <div id="g-go" class="scan" aria-live="polite"></div>
+        <div id="g-shops"></div>
       </section>
       <section class="step" id="g-compare" hidden>
         <h2>시세보다 싼지 보기</h2>
@@ -163,6 +173,7 @@
 
   <footer class="foot" id="foot"></footer>
 </main>
+<button type="button" id="peek" class="peek" hidden></button>
 <div id="toast" role="status" aria-live="polite"></div>
 
 <script src="prices.js?v=261227160244"></script>
