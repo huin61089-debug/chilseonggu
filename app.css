@@ -63,11 +63,17 @@ h1 { font-family: var(--display); font-weight: 400; font-size: 27px; line-height
 .seven { position: relative; z-index: 1; display: grid; grid-template-columns: repeat(6, 1fr); gap: clamp(6px, calc(4svh - 17px), 28px) 6px; margin-top: clamp(8px, calc(4svh - 14px), 26px); }
 .seven li { grid-column: span 3; } .seven .sm { grid-column: span 2; }
 .seven a { display: grid; justify-items: center; color: #fff; text-align: center; text-decoration: none; border-radius: 20px; }
-.seven .gem { width: min(35vw, calc(24svh - 54px), 156px); animation: float 5s ease-in-out calc(var(--n) * -.8s) infinite; } .seven .sm .gem { width: min(20vw, calc(13svh - 25px), 86px); }
+.seven .gem { width: min(35vw, calc(24svh - 54px), 156px); animation: float 5s ease-in-out calc(var(--n) * -.8s) infinite, sway var(--beat) ease-in-out var(--turn) infinite; } .seven .sm .gem { width: min(20vw, calc(13svh - 25px), 86px); }
 .seven b, .seven small, .ball span { position: relative; z-index: 1; } .seven b { margin-top: 5px; font-family: var(--display); font-weight: 400; font-size: 23px; line-height: 1.2; text-shadow: 0 2px 6px rgba(4, 8, 30, .6); } .seven .sm b { font-size: 16px; }
 .seven small { font-size: 14px; line-height: 1.35; color: #d3dff6; }
 .seven a:active .gem { filter: brightness(1.14); }
 @keyframes float { 50% { transform: translateY(-5px); } }
+/* 살아 있는 것처럼: 좌우로 가면서 그쪽으로 살짝 구른다. 구슬마다 박자(--beat)와 시작(--turn)이 달라 따로 논다 */
+.seven li, .ball, .art { --beat: calc(5.4s + var(--n, 0) * .43s); --turn: calc(var(--n, 0) * -2.3s); }
+.seven .orb, .art .orb, .ball:not(.pop) > .gem .orb { animation: roll var(--beat) ease-in-out var(--turn) infinite; } .art .gem { --go-x: .5; animation: sway var(--beat) ease-in-out var(--turn) infinite; }
+.ball > :first-child { --go-x: .6; animation: sway var(--beat) ease-in-out var(--turn) infinite; }
+@keyframes sway { 0%, 100% { translate: 0 0; } 15% { translate: calc(6.5% * var(--go-x, 1)) 0; } 31% { translate: calc(1.5% * var(--go-x, 1)) 0; } 50% { translate: calc(-7% * var(--go-x, 1)) 0; } 64% { translate: calc(-3% * var(--go-x, 1)) 0; } 80% { translate: calc(4% * var(--go-x, 1)) 0; } }
+@keyframes roll { 0%, 100% { rotate: 0deg; } 15% { rotate: 8deg; } 31% { rotate: 2deg; } 50% { rotate: -9deg; } 64% { rotate: -4deg; } 80% { rotate: 5deg; } }
 
 /* 메뉴 */
 .tabs a { display: grid; justify-items: center; gap: 2px; color: var(--mute); text-decoration: none; font-size: 13px; font-weight: 600; padding: 8px 0 6px; min-height: 56px; }
@@ -204,7 +210,7 @@ details { margin-top: 10px; font-size: 15px; } summary { min-height: 40px; align
   .wrap { padding: 0 28px; }
   .tabs { display: flex; gap: 4px; } .tabs a { display: flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 15px; border-radius: 22px; color: #d5e0f7; font-size: 15px; } .tabs svg { width: 20px; height: 20px; } .tabs a[aria-current] { background: var(--go); color: var(--go-ink); }
   .bar { gap: 14px; } .tabs { margin-left: auto; } .sky { padding: 14px 0 126px; } h1 { font-size: 46px; margin-top: 22px; } .sub { font-size: 16px; margin-top: 8px; } .cloud { height: 116px; } .orbs { margin-top: 26px; } .seek { margin-top: 20px; }
-  .seven { display: flex; justify-content: center; align-items: flex-end; gap: clamp(8px, 1.5vw, 18px); margin-top: 30px; } .seven .gem { width: min(148px, 13vw); } .seven .sm .gem { width: min(96px, 8.4vw); } .seven b { font-size: 28px; } .seven .sm b { font-size: 20px; } .seven .sm { padding-bottom: 20px; }
+  .seven { display: flex; justify-content: center; align-items: flex-end; gap: clamp(8px, 1.5vw, 18px); margin-top: 30px; } .seven .gem { --go-x: .6; width: min(148px, 13vw); } .seven .sm .gem { width: min(96px, 8.4vw); } .seven b { font-size: 28px; } .seven .sm b { font-size: 20px; } .seven .sm { padding-bottom: 20px; }
   .sky.front h1, .sky.front .sub { text-align: center; margin-inline: auto; } .seek { margin-inline: auto; }
   .kinds { gap: 10px; } .kinds button { min-height: 116px; font-size: 16px; } .kinds .orb { width: 62px; } .subtabs { width: max-content; grid-template-columns: repeat(4, auto); margin-bottom: 26px; } .subtabs a { padding: 0 20px; } .subtabs svg { display: block; } .view.two.even { grid-template-columns: 1fr 1fr; }
   .sky.balls h1, .sky.balls .sub { text-align: center; margin-inline: auto; } .art { width: 204px; right: 56px; bottom: -112px; } .bar { position: relative; z-index: 2; }
