@@ -11,3 +11,11 @@ enabled = false
 name = "SEARCH_LIMIT"
 namespace_id = "8267"
 simple = { limit = 5, period = 60 }
+
+[[durable_objects.bindings]]
+name = "DAILY_QUOTES"
+class_name = "DailyQuote"
+
+[[migrations]]
+tag = "quotes-v1"
+new_sqlite_classes = ["DailyQuote"]

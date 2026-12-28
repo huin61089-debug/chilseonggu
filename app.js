@@ -275,7 +275,9 @@
       return `<details ${i===0?'open':''}><summary><b>${esc(row.label)}</b><strong>${row.median ? row.median.toLocaleString('ko-KR')+'원' : '자료 부족'}</strong></summary>
         <small>${esc(counts(row.counts))}</small>${detail}</details>`;
     }).join('');
-    return `<h2>${esc(q)} · 검색 중위값</h2><p class="note">${status}</p>
+    const stamp = ms => new Date(ms).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});
+    const freshness = data.checkedAt ? `<p class="note"><b>${data.cached ? '저장된 결과 · 추가 차감 없음' : '새로 조회한 결과'}</b><br>${stamp(data.checkedAt)} 기준 · ${stamp(data.expiresAt)}까지 재사용</p>` : '';
+    return `<h2>${esc(q)} · 검색 중위값</h2>${freshness}<p class="note">${status}</p>
       ${groups || '<p>모델과 가격을 함께 확인할 수 있는 매물이 없습니다. 제품명과 모델 번호를 함께 검색해 보세요.</p>'}
       <p class="note">번개장터는 매물 검색, 중고나라·당근은 웹 검색에서 가격이 보이는 글만 반영합니다. 같은 제목·가격과 중위값의 절반 미만 또는 두 배 초과 가격은 제외합니다. 0건은 확인한 가격이 없다는 뜻입니다. 판매가 끝난 글도 있을 수 있습니다.</p>`;
   }
@@ -291,7 +293,7 @@
       return;
     }
     button.disabled = true;
-    box.textContent = '세 장터에서 같은 모델과 사양의 가격을 찾고 있어요…';
+    box.textContent = '같은 모델과 사양의 시세를 확인하고 있어요…';
     box.scrollIntoView({block:'nearest'});
     const timer = setTimeout(()=>req.abort(),24000);
     try {

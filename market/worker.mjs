@@ -85,6 +85,51 @@ export async function search(q,api,send=(...args)=>fetch(...args)){
   }));
   return summarize(q,lists);
 }
+// 모델·용량은 보존하고 띄어쓰기, 영문 대소문자와 흔한 표기 차이만 합친다.
+export function quoteKey(q) {
+  return 'v1:'+q.normalize('NFKC').trim().toLowerCase()
+    .replace(/iphone/g,'아이폰').replace(/galaxy/g,'갤럭시')
+    .replace(/macbook/g,'맥북').replace(/ipad/g,'아이패드')
+    .replace(/(?<=\d)\s*기가(?:바이트)?/g,'gb').replace(/(?<=\d)\s*테라(?:바이트)?/g,'tb')
+    .replace(/(?<=\d)\s+(?=\d)/g,'/').replace(/\s+/g,'')
+    .replace(/^갤럭시(?=s\d{2})/,'')
+    .replace(/^((?:아이폰|s)\d{2})\/(?=(?:64|128|256|512)(?:gb?)?$)/,'$1')
+    .replace(/^(아이폰\d{1,2})pro/,'$1프로').replace(/^(아이폰\d{1,2}프로)max/,'$1맥스')
+    .replace(/^(s\d{2})ultra/,'$1울트라')
+    .replace(/^((?:아이폰\d{1,2}|s\d{2})(?:울트라|프로맥스|프로|플러스|미니|fe)?)(64|128|256|512)gb?$/,'$1$2');
+}
+const DAY=24*60*60*1000;
+// 같은 이름의 객체 하나가 모든 접속 지역의 요청을 처리한다. 원문은 저장하지 않는다.
+export class DailyQuote {
+  constructor(state,env) {
+    this.storage=state.storage;
+    this.env=env;
+    this.pending=null;
+  }
+  async load(q) {
+    const saved=await this.storage.get('summary');
+    if(saved && saved.expiresAt>Date.now()) return {...saved,cached:true};
+    const result=await search(q,this.env.REEF_KEY);
+    if(!result.sources.some(s=>s.ok)) return {...result,cached:false};
+    const checkedAt=Date.now();
+    const summary={...result,checkedAt,expiresAt:checkedAt+DAY};
+    await this.storage.setAlarm(summary.expiresAt);
+    await this.storage.put('summary',summary);
+    return {...summary,cached:false};
+  }
+  async fetch(request) {
+    const {q}=await request.json();
+    const joined=!!this.pending;
+    if(!this.pending) this.pending=this.load(q).finally(()=>{this.pending=null});
+    const value=await this.pending;
+    return Response.json({...value,cached:value.cached||joined});
+  }
+  async alarm() {
+    const saved=await this.storage.get('summary');
+    if(saved && saved.expiresAt>Date.now()) return this.storage.setAlarm(saved.expiresAt);
+    await this.storage.delete('summary');
+  }
+}
 export default {
   async fetch(request,env){
     const origin=request.headers.get('Origin');
@@ -98,6 +143,10 @@ export default {
     if(!/[가-힣a-zA-Z0-9]{2}/.test(q)||!/^[가-힣A-Za-z0-9 +()._-]{2,55}$/.test(q)||/\d{8,}|https?|www\.|계좌|전화번호/i.test(q.replace(/[- .()]/g,'')))return reply({},400);
     if(!env.REEF_KEY)return reply({},503);
     if(!(await env.SEARCH_LIMIT.limit({key:request.headers.get('CF-Connecting-IP')||'local'})).success)return reply({},429);
-    return reply(await search(q,env.REEF_KEY));
+    try {
+      const stub=env.DAILY_QUOTES.getByName(quoteKey(q));
+      const result=await stub.fetch('https://internal/search',{method:'POST',body:JSON.stringify({q})});
+      return reply(await result.json());
+    } catch {return reply({},503)}
   }
 };

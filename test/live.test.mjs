@@ -36,3 +36,47 @@ test('개인정보·다른 사이트·요청 과다일 때 검색 실행 안 함
   assert.equal((await worker.fetch(req(q,'https://example.net'),{})).status,403);
   assert.equal((await worker.fetch(req(q),{REEF_KEY:'fixture',SEARCH_LIMIT:{limit:async()=>({success:false})}})).status,429);
 });
+
+import {DailyQuote,quoteKey} from '../market/worker.mjs';
+test('같은 모델의 표기 차이만 합치고 용량·세대·등급은 유지한다',()=>{
+  for(const [a,b] of [['iPhone 17 Pro 256GB','아이폰17프로 256기가'],['갤럭시 S24 울트라 512','s24ultra512GB'],['아이폰 15 128GB','아이폰15 128'],['RTX 4060 Ti','rtx4060ti']])assert.equal(quoteKey(a),quoteKey(b));
+  for(const [a,b] of [['S25 256','S25 512'],['아이폰 15','아이폰15프로'],['RTX 4060','RTX4060 Ti'],['S25','S25+'],['램 1 28','램 12 8']])assert.notEqual(quoteKey(a),quoteKey(b));
+});
+test('동시 검색과 다른 기기는 첫 결과를 공유하며 24시간 경계에서만 갱신한다',async t=>{
+  let now=1700000000000,calls=0,alarm;
+  const store=new Map();
+  const state={storage:{get:k=>store.get(k),put:(k,v)=>store.set(k,v),delete:k=>store.delete(k),setAlarm:ms=>{alarm=ms}}};
+  const create=()=>new DailyQuote(state,{REEF_KEY:'fixture'});
+  t.mock.method(Date,'now',()=>now);
+  t.mock.method(globalThis,'fetch',async url=>{
+    calls++;
+    return Response.json({ok:true,data:{results:url.includes('bing/')?[]:[1,2,3,4,5].map(i=>sale(i,1000000+i))}});
+  });
+  const request=async ob=>(await ob.fetch(new Request('https://internal/search',{method:'POST',body:JSON.stringify({q})}))).json();
+  const first=create(),[a,b]=await Promise.all([request(first),request(first)]);
+  assert.equal(calls,3);
+  assert.equal(a.cached,false); assert.equal(b.cached,true);
+  assert.equal( JSON.stringify(store.get('summary')).includes('판매 '),false);
+  assert.equal(alarm,now+86400000);
+  now=alarm-1;
+  const second=create();
+  const cached=await request(second);
+  assert.deepEqual(cached.rows,a.rows);
+  assert.equal(cached.cached,true);
+  assert.equal(calls,3);assert.equal(cached.expiresAt,alarm);
+  now++;
+  const next=await request(second);
+  assert.equal(next.cached,false);assert.equal(calls,6);
+  await second.alarm();assert.equal(store.size,1);
+  now=alarm;await second.alarm();assert.equal(store.size,0);
+});
+test('검색 결과 0건도 재사용하고 장터가 모두 실패한 경우에는 다시 시도한다',async t=>{
+  let calls=0;
+  t.mock.method(globalThis,'fetch',async()=>{calls++;return Response.json({ok:calls>3,data:{results:[]}})});
+  const store=new Map();
+  const ob=new DailyQuote({storage:{get:k=>store.get(k),put:(k,v)=>store.set(k,v),setAlarm(){}}},{REEF_KEY:'fixture'});
+  const load=()=>ob.load(q);
+  await load();assert.equal(store.size,0);
+  await load();assert.equal(store.size,1);
+  assert.equal((await load()).cached,true);assert.equal(calls,6);
+});
