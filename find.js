@@ -73,7 +73,7 @@
   const goodsOf = id => GOODS.find(g => g.id === id) || ANY;
   // 종류를 바꿔 누를 때: 다른 종류의 물건 이름이면 비우고, 무엇인지 모르는 이름이면 적은 그대로 둔다.
   const keepName = (q, kind) => { const g = guessGoods(q); return !g || g === kind ? q : ''; };
-  const guessGoods = q => { const g = GOODS.find(x => x.re.test(q)); return g ? g.id : ''; };
+  const guessGoods = q => { if (studioName.test(q)) return "desk"; const g = GOODS.find(x => x.re.test(q)); return g ? g.id : ''; };
 
   // ── 검색어와 제목 맞추기 ─────────────────────────────────────
   const word = (en, ko, not) => new RegExp(`(?<![a-z])${en}(?![a-z])${ko ? `|${ko}${not ? `(?!${not})` : ''}` : ''}`, 'i');
@@ -98,7 +98,56 @@
   const WITH = /포함|증정|드립|드려|드림|같이|까지|풀\s*(박|셋|세트|구성)|있음|있어요|\+/;
   const RENT = /렌탈|대여|빌려|구독|임대/;
   // parseListings에 부품 대신 넣어 쓴다.
+  // 검색 결과에 표시된 판매 희망가의 집계만 보관한다. 금액은 만 원 단위.
+  const studioDate = '2026-12-28';
+  const studioRows = [
+    // 칩, 메모리, SSD(GB), 중위값, 최저, 최고, 번개장터 수, 중고나라 수
+    ['M1 Max',32,512,185,100,200,8,1], ['M1 Max',64,1024,280,200,340,5,4],
+    ['M1 Ultra',64,1024,0,0,0,2,1],
+    ['M2 Max',32,512,230,113,250,7,2], ['M2 Max',64,1024,325,200,380,3,2],
+    ['M2 Ultra',64,1024,0,0,0,2,1], ['M4 Max',36,512,295,247,349,5,3],
+    ['M3 Ultra',96,1024,740,500,800,4,1], ['M5 Max',36,512,0,0,0,1,0],
+    ['M5 Ultra',256,2048,0,0,0,0,0]
+  ].map(([chip,ram,ssd,mid,lo,hi,b,j]) => ({
+    chip,ram,ssd,b,j,count:b+j,date:studioDate,price:mid*10000,min:lo*10000,max:hi*10000,
+    q:'맥 스튜디오 '+chip+' '+ram+'GB '+(ssd>=1024 ? ssd/1024+'TB' : ssd+'GB')
+  }));
+  const studioName = /(?:맥|mac)\s*스튜디오|(?:맥|mac)\s*studio/i;
+  function studioSpec(q) {
+    if (!studioName.test(q)) return null;
+    const s = q.toLowerCase().replace(studioName, " ").replace(/맥스/g,'max').replace(/울트라/g,'ultra');
+    const gen = s.match(/m\s*([1-9])(?!\d)/)?.[1];
+    const tier = s.match(/max|ultra/)?.[0];
+    const tb = s.match(/(?<!\d)(1|2|4|8|16)\s*(?:tb?|테라)/)?.[1];
+    const ssd = tb ? +tb*1024 : +(s.match(/(?<!\d)(512|1024|2048|4096|8192)(?!\d)/)?.[1] || 0);
+    const memoryText = tb ? s : s.replace(/(?<!\d)512(?!\d)/g,' ');
+    const ram = +(memoryText.match(/(?<!\d)(16|24|32|36|48|64|96|128|192|256|512)(?=\s*(?:gb?|기가|램|ram|\/|$|\s+\d))/)?.[1] || 0);
+    const chip = gen && tier ? 'M'+gen+' '+(tier==='max'?'Max':'Ultra') : '';
+    return { gen,tier,chip,ram,ssd,complete:!!(chip && ram && ssd) };
+  }
+  function studioOptions(q) {
+    const s = studioSpec(q);
+    return s ? studioRows.filter(r => (!s.gen || r.chip.startsWith('M'+s.gen)) &&
+      (!s.tier || r.chip.toLowerCase().endsWith(s.tier)) && (!s.ram || s.ram===r.ram) && (!s.ssd || s.ssd===r.ssd)) : [];
+  }
+  function studioItem(q, spec) {
+    function reject(t) {
+      const x = studioSpec(t);
+      if (!x || /맥북|macbook|디스플레이|display|일괄|미개봉|새제품|새상품|렌탈|대여/i.test(t)) return '다른 제품·구성';
+      if (ACC.test(t) && !WITH.test(t)) return '부속품';
+      if (new Set(t.toLowerCase().match(/m[1-9](?!\d)/g)).size > 1 || /max|맥스(?!튜디오)/i.test(t) && /ultra|울트라/i.test(t)) return '여러 모델';
+      if (!x.complete || !spec.complete) return '사양 확인 필요';
+      if (x.chip !== spec.chip) return '다른 칩';
+      if (x.ram !== spec.ram) return '다른 메모리';
+      if (x.ssd !== spec.ssd) return '다른 저장 용량';
+      return '';
+    }
+    return { q, reject, match:t => !reject(t) };
+  }
+  Object.assign(C, {studioSpec, studioOptions});
   function goodsItem(q, cat) {
+    const spec = studioSpec(q);
+    if (spec) return studioItem(q, spec);
     const match = tester(q), kind = cat || guessGoods(q), models = goodsOf(kind).models;
     return { q, match, reject(title) {
       if (!match(title)) return '다른 제품';
@@ -110,7 +159,11 @@
       return '';
     } };
   }
-  const goodsKey = q => q.toLowerCase().replace(/\s+/g, ' ').trim();
+  const goodsKey = q => {
+    const spec = studioSpec(q);
+    if (spec?.complete) return ['studio',spec.chip,spec.ram,spec.ssd].join('/');
+    return q.toLowerCase().replace(/\s+/g, ' ').trim();
+  };
   // 가격 조건: 시세를 알면 꿀매물 가격, 모르면 적어 준 최대 가격까지. 1,000원 밑은 장난 글이라 뺀다.
   const goodsRange = max => max > 0 ? { min: 1000, max } : null;
 

@@ -127,3 +127,33 @@ test('찾기: 갤럭시를 빼고 적어도 휴대폰으로 알아보고, 모르
   assert.equal(C.keepName('바이올린', 'baby'), '바이올린');
   assert.equal(C.keepName('아이폰 15', 'tablet'), '');
 });
+
+test('맥스튜디오는 한글과 영어로 찾아도 칩 8종을 모두 표시한다', () => {
+  for (const name of ['맥스튜디오','맥 스튜디오','MacStudio','Mac Studio']) {
+    assert.equal(C.guessGoods(name),'desk');
+    assert.equal(new Set(C.studioOptions(name).map(x=>x.chip)).size,8);
+    for (const row of C.studioOptions(name)) {
+      assert.deepEqual(C.studioOptions(row.q),[row]);
+      assert.equal(!!row.price,row.count>=5);
+      assert.equal(why(row.q,row.q),'');
+    }
+  }
+});
+test('같은 칩도 메모리와 저장 공간이 정확히 일치한 매물만 비교한다', () => {
+  const q='맥 스튜디오 M1 Max 64GB 1TB';
+  assert.equal(C.goodsKey(q),C.goodsKey('MacStudio M1맥스 64기가 1테라'));
+  assert.equal(why(q,'맥스튜디오 M1Max 64/1T'),'');
+  for (const other of ['M1 Max 32GB 1TB','M1 Max 64GB 512GB','M1 Max 64GB','M1 울트라 64기가 1테라','M2Max 64GB 1TB','M1 Max 64GB 1TB 미개봉']) assert.ok(why(q,'맥스튜디오 '+other));
+  assert.equal(C.studioOptions('맥스튜디오 M1 Ultra')[0].price,0);
+  assert.equal(C.studioOptions('맥스튜디오 M1 Max 32/512')[0].price,1850000);
+  assert.equal(C.studioOptions('맥스튜디오 M1 Max 64GB 512GB').length,0);
+});
+
+test('맥 스튜디오 매물 비교는 다른 칩과 불명확한 용량을 빼고 합산한다', () => {
+  const q='맥 스튜디오 M1 Max 32GB 512GB';
+  const text=['맥스튜디오 M1 Max 512GB 32GB 175만원','Mac Studio M2 Max 32GB 512GB 199만원','맥스튜디오 M1 Max 512GB 200만원','맥스튜디오 M1 Max 32/512 M2 Max 190만원'].join('\n');
+  const result=C.judge(C.parseListings(text,'any',C.goodsItem(q)));
+  assert.equal(result.count,1);
+  assert.equal(result.median,1750000);
+  assert.equal(result.dropped.length,3);
+});
