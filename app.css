@@ -249,3 +249,10 @@ details { margin-top: 10px; font-size: 15px; } summary { min-height: 40px; align
 .quote h2 { margin:6px 0; color:var(--good); }
 .quote output { display:block; font-weight:750; margin-top:8px; }
 .quote .field { margin-top:12px; }
+#live-tools { margin:14px 0; }
+#live-result:not(:empty) { margin:14px 0; padding:16px; border:1px solid var(--line); background:var(--panel); border-radius:16px; scroll-margin:12px 0 170px; }
+#live-result details { border-top:1px solid var(--line); padding:10px 0; }
+#live-result summary { min-height:44px; cursor:pointer; }
+#live-result summary strong { display:block; color:var(--good); font-size:20px; }
+#live-result small { color:var(--mute); }
+#live-result output { display:block; margin-top:8px; font-weight:bold; }

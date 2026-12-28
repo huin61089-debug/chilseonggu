@@ -3,3 +3,7 @@ HANDOFF.md
 칠성구.html
 .DS_Store
 survey.json
+
+.wrangler/
+.dev.vars*
+.env*

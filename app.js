@@ -257,8 +257,71 @@
     }).join('') + `<p class="note">${rows.length ? '같은 사양 5건부터 중위값을 표시합니다. 부품 참고가는 별도 시세표 기준입니다.' : '등록된 사양이 없습니다. 칩, 메모리와 저장 용량을 적어 직접 비교하세요.'}</p>`;
     return null;
   }
+  // 검색할 때만 장터에 요청한다. 매물 원문과 조회 결과를 기기에 저장하지 않는다.
+  let liveRequest = null;
+  function clearLive() {
+    liveRequest?.abort();
+    liveRequest = null;
+    $('live-result').replaceChildren();
+    $('live-search').disabled = false;
+  }
+  function liveHtml(q, data) {
+    const counts = ns => ns.map((n,i)=>n ? data.sources[i].name+' '+n+'건' : '').filter(Boolean).join(' · ');
+    const status = data.sources.map(s=>esc(s.name)+' '+(s.ok ? s.count+'건' : '조회 실패')).join(' · ');
+    const groups = data.rows.map((row,i)=>{
+      const detail = row.median ? `<p class="note">최저 ${won(row.min)} ~ 최고 ${won(row.max)}</p>
+        <label class="field">매물 가격 (만 원)<input type="number" inputmode="decimal" min="0" step="any" data-price="${row.median}" data-label="중위값" placeholder="가격 차이 계산"></label><output aria-live="polite"></output>` :
+        '<p class="note">같은 사양이 5건 이상이어야 중위값을 표시합니다.</p>';
+      return `<details ${i===0?'open':''}><summary><b>${esc(row.label)}</b><strong>${row.median ? row.median.toLocaleString('ko-KR')+'원' : '자료 부족'}</strong></summary>
+        <small>${esc(counts(row.counts))}</small>${detail}</details>`;
+    }).join('');
+    return `<h2>${esc(q)} · 검색 중위값</h2><p class="note">${status}</p>
+      ${groups || '<p>모델과 가격을 함께 확인할 수 있는 매물이 없습니다. 제품명과 모델 번호를 함께 검색해 보세요.</p>'}
+      <p class="note">번개장터는 매물 검색, 중고나라·당근은 웹 검색에서 가격이 보이는 글만 반영합니다. 같은 제목·가격과 중위값의 절반 미만 또는 두 배 초과 가격은 제외합니다. 0건은 확인한 가격이 없다는 뜻입니다. 판매가 끝난 글도 있을 수 있습니다.</p>`;
+  }
+  async function searchLive() {
+    const q = S.goods.q.trim();
+    if (!q || view !== 'find') return;
+    clearLive();
+    const req = liveRequest = new AbortController();
+    const box = $('live-result'), button = $('live-search');
+    if (/\d{8,}|https?|www\.|계좌|전화번호/i.test(q.replace(/[- .()]/g,'')) || q.includes('@')) {
+      box.textContent='개인정보를 빼고 제품 이름만 입력해 주세요.';
+      liveRequest=null;
+      return;
+    }
+    button.disabled = true;
+    box.textContent = '세 장터에서 같은 모델과 사양의 가격을 찾고 있어요…';
+    box.scrollIntoView({block:'nearest'});
+    const timer = setTimeout(()=>req.abort(),24000);
+    try {
+      const response = await fetch('https://chilseonggu-market.palicity-ev.workers.dev/search',{
+        method:'POST', headers:{'Content-Type':'application/json'}, credentials:'omit',referrerPolicy:'no-referrer',
+        body:JSON.stringify({q}),signal:req.signal
+      });
+      if (liveRequest !== req) return;
+      if (!response.ok) {
+        box.textContent = response.status===429 ? '잠시 후 다시 검색해 주세요. 1분에 5번까지 조회할 수 있습니다.' :
+          response.status===400 ? '개인정보 없이 제품명과 사양만 2~55자로 적어 주세요.' : '자동 검색을 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.';
+        return;
+      }
+      const data = await response.json();
+      if (liveRequest !== req) return;
+      box.innerHTML = data.sources.some(s=>s.ok) ? liveHtml(q,data) : '세 장터 조회에 실패했습니다. 아래 시세표와 직접 검색은 이용할 수 있습니다.';
+    } catch {
+      if(liveRequest === req) box.textContent = '자동 검색 응답을 받지 못했습니다. 잠시 후 다시 시도해 주세요.';
+    } finally {
+      clearTimeout(timer);
+      if (liveRequest === req) { liveRequest=null; button.disabled=false; }
+    }
+  }
+  $('live-search').addEventListener('click',searchLive);
+  $('g-text').addEventListener('keydown',e=>{
+    if(e.key==='Enter' && !e.isComposing && !liveRequest){ e.preventDefault(); e.target.blur(); searchLive(); }
+  });
   function renderFind() {
     const g = S.goods, q = g.q.trim(), cat = C.goodsOf(g.cat), spec = C.studioSpec(q), ref = modelPanel('g-models',q), known = ref, here = C.GROUPS.find(x => x.id === group);
+    $('live-tools').hidden = !q;
     if (document.activeElement !== $('g-text')) $('g-text').value = g.q;
     if (document.activeElement !== $('g-max')) $('g-max').value = g.max ? g.max / 10000 : '';
     $('g-text').placeholder = cat.terms ? cat.terms[0] : here ? C.goodsOf(here.kinds[0]).terms[0] : '바이올린';
@@ -281,6 +344,7 @@
   const drafts = {}, pageNow = () => S.goods.page ?? C.groupOf(S.goods.cat);
   function turnTo(page, next) {
     const g = S.goods; if (pageNow() === page && !next) return;
+    clearLive();
     drafts[pageNow()] = { q: g.q, cat: g.cat, max: g.max };
     Object.assign(g, next || drafts[page] || { q: '', cat: '', max: 0 }, { page });
     $('g-paste').value = ''; $('g-result').innerHTML = ''; goodsPool = []; save();
@@ -292,7 +356,7 @@
     save();
   }
   function setGoods(next) {
-    if ('q' in next || 'cat' in next) { $('g-result').innerHTML = ''; goodsPool = []; }
+    if ('q' in next || 'cat' in next) { clearLive(); $('g-result').innerHTML = ''; goodsPool = []; }
     Object.assign(S.goods, next); save(); renderFind();
   }
 
@@ -388,7 +452,7 @@
   }
 
   // ── 화면 바꾸기: 주소의 #it, #ask, #build/gpu 를 따른다 ───────
-  const FOOT = { all: '칠성구는 매물을 모아 두지 않습니다. 버튼을 누르면 각 사이트의 검색 화면이 열립니다.', pc: `국내 시세는 ${C.REF.date}에 중고나라, 번개장터 등에 올라온 매물 가격의 중위값(가운데 값)으로 정했습니다. 매물이 적은 부품은 업체의 매입가와 판매가로 정했습니다. 범위는 적당하다고 보는 가격이고, 그보다 싸면 꿀매물로 봅니다. 어림값은 비슷한 제품으로 짐작한 값이라 더 부정확합니다. 부품 화면에서 매물을 붙여넣으면 지금 시세로 바뀝니다. 성능 비교도 어림한 것이라 게임마다 다를 수 있습니다.` };
+  const FOOT = { all: '시세를 찾을 때 제품명을 ReefAPI로 보내 장터와 웹 검색 결과를 비교합니다. 칠성구는 검색한 매물 원문을 보관하지 않습니다.', pc: `국내 시세는 ${C.REF.date}에 중고나라, 번개장터 등에 올라온 매물 가격의 중위값(가운데 값)으로 정했습니다. 매물이 적은 부품은 업체의 매입가와 판매가로 정했습니다. 범위는 적당하다고 보는 가격이고, 그보다 싸면 꿀매물로 봅니다. 어림값은 비슷한 제품으로 짐작한 값이라 더 부정확합니다. 부품 화면에서 매물을 붙여넣으면 지금 시세로 바뀝니다. 성능 비교도 어림한 것이라 게임마다 다를 수 있습니다.` };
   const VIEWS = ['home', 'ask', 'build', 'swap', 'deal', 'find', 'safe'], isTool = v => TOOLS.some(x => x[0] === v);
   function render() {
     renderSky(); syncNeeds();
@@ -428,6 +492,8 @@
     else if (wasOpen && view === 'build') { const row = document.querySelector(`.row[data-open="${last}"]`); if (row) row.focus({ preventScroll: true }); }
     else if (arrive && group === 'pc') $('g-box').scrollIntoView(); // PC 맞추기 카드 아래에 있어 바로 보여 준다
     else if (arrive || before !== view + group) { scrollTo(0, 0); $('headline').focus({ preventScroll: true }); }
+    if (view !== 'find') clearLive();
+    if (arrive && view === 'find' && S.goods.q.trim()) searchLive();
     arrive = false; document.title = `${$('headline').textContent} | 칠성구`;
   }
   const go = hash => { if (location.hash === `#${hash}`) route(); else location.hash = hash; };
