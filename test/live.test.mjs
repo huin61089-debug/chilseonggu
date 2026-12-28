@@ -42,7 +42,7 @@ test('같은 모델의 표기 차이만 합치고 용량·세대·등급은 유�
   for(const [a,b] of [['iPhone 17 Pro 256GB','아이폰17프로 256기가'],['갤럭시 S24 울트라 512','s24ultra512GB'],['아이폰 15 128GB','아이폰15 128'],['RTX 4060 Ti','rtx4060ti']])assert.equal(quoteKey(a),quoteKey(b));
   for(const [a,b] of [['S25 256','S25 512'],['아이폰 15','아이폰15프로'],['RTX 4060','RTX4060 Ti'],['S25','S25+'],['램 1 28','램 12 8']])assert.notEqual(quoteKey(a),quoteKey(b));
 });
-test('동시 검색과 다른 기기는 첫 결과를 공유하며 24시간 경계에서만 갱신한다',async t=>{
+test('동시 검색과 다른 기기는 첫 결과를 공유하며 72시간 경계에서만 갱신한다',async t=>{
   let now=1700000000000,calls=0,alarm;
   const store=new Map();
   const state={storage:{get:k=>store.get(k),put:(k,v)=>store.set(k,v),delete:k=>store.delete(k),setAlarm:ms=>{alarm=ms}}};
@@ -57,7 +57,7 @@ test('동시 검색과 다른 기기는 첫 결과를 공유하며 24시간 경�
   assert.equal(calls,3);
   assert.equal(a.cached,false); assert.equal(b.cached,true);
   assert.equal( JSON.stringify(store.get('summary')).includes('판매 '),false);
-  assert.equal(alarm,now+86400000);
+  assert.equal(alarm,now+259200000);
   now=alarm-1;
   const second=create();
   const cached=await request(second);
@@ -79,4 +79,23 @@ test('검색 결과 0건도 재사용하고 장터가 모두 실패한 경우에
   await load();assert.equal(store.size,0);
   await load();assert.equal(store.size,1);
   assert.equal((await load()).cached,true);assert.equal(calls,6);
+});
+
+test('기존 24시간 예약이 실행돼도 첫 조회 후 72시간까지 재검색 없이 유지한다',async t=>{
+  const checkedAt=1700000000000, hour=3600000;
+  let now=checkedAt+24*hour, alarm;
+  t.mock.method(Date,'now',()=>now);
+  t.mock.method(globalThis,'fetch',()=>{throw Error('외부 조회 금지')});
+  const store=new Map([['summary',{checkedAt,expiresAt:now,rows:[]}]]);
+  const obj=new DailyQuote({storage:{get:k=>store.get(k),delete:k=>store.delete(k),setAlarm:v=>{alarm=v}}},{});
+  await obj.alarm();
+  assert.equal(alarm,checkedAt+72*hour);
+  now=alarm-1;
+  const saved=await obj.load(q);
+  assert.equal(saved.cached,true);
+  assert.equal(saved.expiresAt,alarm);
+  assert.equal(globalThis.fetch.mock.callCount(),0);
+  now++;
+  await obj.alarm();
+  assert.equal(store.size,0);
 });

@@ -98,7 +98,9 @@ export function quoteKey(q) {
     .replace(/^(s\d{2})ultra/,'$1울트라')
     .replace(/^((?:아이폰\d{1,2}|s\d{2})(?:울트라|프로맥스|프로|플러스|미니|fe)?)(64|128|256|512)gb?$/,'$1$2');
 }
-const DAY=24*60*60*1000;
+const CACHE_TTL=72*60*60*1000;
+// 이전 24시간 설정으로 저장된 집계도 최초 조회 시각을 기준으로 계산한다.
+const expiry=saved=>saved.checkedAt+CACHE_TTL;
 // 같은 이름의 객체 하나가 모든 접속 지역의 요청을 처리한다. 원문은 저장하지 않는다.
 export class DailyQuote {
   constructor(state,env) {
@@ -108,11 +110,11 @@ export class DailyQuote {
   }
   async load(q) {
     const saved=await this.storage.get('summary');
-    if(saved && saved.expiresAt>Date.now()) return {...saved,cached:true};
+    if(saved && expiry(saved)>Date.now()) return {...saved,expiresAt:expiry(saved),cached:true};
     const result=await search(q,this.env.REEF_KEY);
     if(!result.sources.some(s=>s.ok)) return {...result,cached:false};
     const checkedAt=Date.now();
-    const summary={...result,checkedAt,expiresAt:checkedAt+DAY};
+    const summary={...result,checkedAt,expiresAt:checkedAt+CACHE_TTL};
     await this.storage.setAlarm(summary.expiresAt);
     await this.storage.put('summary',summary);
     return {...summary,cached:false};
@@ -126,7 +128,7 @@ export class DailyQuote {
   }
   async alarm() {
     const saved=await this.storage.get('summary');
-    if(saved && saved.expiresAt>Date.now()) return this.storage.setAlarm(saved.expiresAt);
+    if(saved && expiry(saved)>Date.now()) return this.storage.setAlarm(expiry(saved));
     await this.storage.delete('summary');
   }
 }
