@@ -224,23 +224,26 @@
     $('h-more').innerHTML = Object.keys(S.got).length ? `<h2>모으던 PC</h2><ul class="look">${look('#build', `구슬 7개 중 ${have}개를 찾았습니다`, '남은 부품을 이어서 모읍니다.', '열기')}</ul>` : '';
     $('h-recent').innerHTML = recent('');
   }
-  function studioPanel(id,q) {
-    const box = $(id), s = C.studioSpec(q), rows = C.studioOptions(q);
+  const modelsFor = q => C.modelOptions(q,S.market,S.goods.price);
+  const quoteFor = q => C.exactModel(q,modelsFor(q));
+  function modelPanel(id,q) {
+    const box = $(id), s = C.studioSpec(q), rows = modelsFor(q);
     const oldInput = box.dataset.query === q && $('studio-ask')?.value;
     box.dataset.query = q;
-    box.hidden = !s; box.innerHTML = '';
-    if (!s) return null;
-    const row = s.complete && rows[0];
+    const own = Object.hasOwn(S.goods.price,C.goodsKey(q)) ? S.goods.price[C.goodsKey(q)] : null;
+    box.hidden = !s && !rows.length && !own; box.innerHTML = '';
+    if (box.hidden) return null;
+    const row = C.exactModel(q,rows);
     const local = r => S.goods.price[C.goodsKey(r.q)];
-    if (id === 'g-models' && s.complete) {
-      const saved = S.goods.price[C.goodsKey(q)];
+    if (id === 'g-models' && (s?.complete || row || own)) {
+      const saved = own || (row && local(row));
       const p = saved || row;
       box.innerHTML = p?.price ? `<div class="quote"><small>${esc(row?.q || q)} · ${p.date}</small>
-        <h2>중위값 ${won(p.price)}</h2>
-        <p>${saved ? '직접 비교한 매물 '+p.count+'건' : '번개장터 '+row.b+'건 · 중고나라 '+row.j+'건<br>최저 '+won(row.min)+' ~ 최고 '+won(row.max)}</p>
-        <label class="field"><span>보고 있는 매물 가격 (만 원)</span><input id="studio-ask" type="number" min="0" step="any" inputmode="decimal" placeholder="예) 180"></label>
+        <h2>${p.part ? p.guess ? '어림값' : '부품 참고가' : '중위값'} ${won(p.price)}</h2>
+        <p>${p.part ? '국내 중고 부품 시세표 기준' : saved ? '직접 비교한 매물 '+p.count+'건'+(p.min ? '<br>최저 '+won(p.min)+' ~ 최고 '+won(p.max) : '') : '번개장터 '+row.b+'건 · 중고나라 '+row.j+'건<br>최저 '+won(row.min)+' ~ 최고 '+won(row.max)}</p>
+        <label class="field"><span>보고 있는 매물 가격 (만 원)</span><input id="studio-ask" data-price="${p.price}" data-label="${p.part ? '참고가' : '중위값'}" type="number" min="0" step="any" inputmode="decimal" placeholder="예) 180"></label>
         <output id="studio-gap" aria-live="polite"></output>
-        <p class="note">판매 희망가 기준입니다. 그래픽 코어 수, 보증과 상태도 확인하세요.${oldNote(p.date)}</p></div>`
+        <p class="note">판매 희망가 기준입니다. 세부 구성, 보증과 상태도 확인하세요.${oldNote(p.date)}</p></div>`
         : `<p>같은 사양 ${row?.count || 0}건 · 5건부터 시세 표시</p><p class="note">아래에서 같은 사양의 매물을 직접 비교할 수 있어요.</p>`;
       if (oldInput && $('studio-ask')) {
         $('studio-ask').value = oldInput;
@@ -248,25 +251,26 @@
       }
       return p?.price ? p : null;
     }
-    box.innerHTML = `<p>Mac Studio · 사양별 중위값</p>` + rows.map(r => {
+    box.innerHTML = `<p>${s ? 'Mac Studio' : '모델별 시세'} · ${rows.length}개 사양</p>` + rows.map(r => {
       const p = local(r) || r;
-      return `<button type="button" data-studio="${r.q}"><span>${r.chip}<small>${r.q.split(' ').slice(-2).join(' · ')}</small></span><span>${p.price ? won(p.price) : '자료 부족'}<small>${p.count}건 · ${p.date.slice(5).replace('-', '/')}</small></span></button>`;
-    }).join('') + `<p class="note">${rows.length ? '칩과 용량이 같은 중고 매물 5건부터 표시합니다.' : '등록된 사양이 없습니다. 칩, 메모리와 저장 용량을 적어 직접 비교하세요.'}</p>`;
+      return `<button type="button" data-model="${esc(r.q)}" data-category="${esc(r.cat || C.guessGoods(r.q))}"><span>${esc(r.name)}<small>${esc(r.detail)}</small></span><span>${p.price ? won(p.price) : '자료 부족'}<small>${p.part ? p.guess ? '어림값' : '참고가' : p.count+'건'} · ${p.date.slice(5).replace('-', '/')}</small></span></button>`;
+    }).join('') + `<p class="note">${rows.length ? '같은 사양 5건부터 중위값을 표시합니다. 부품 참고가는 별도 시세표 기준입니다.' : '등록된 사양이 없습니다. 칩, 메모리와 저장 용량을 적어 직접 비교하세요.'}</p>`;
     return null;
   }
   function renderFind() {
-    const g = S.goods, q = g.q.trim(), cat = C.goodsOf(g.cat), spec = C.studioSpec(q), ref = studioPanel('g-models',q), known = spec ? ref : g.price[C.goodsKey(q)], here = C.GROUPS.find(x => x.id === group);
+    const g = S.goods, q = g.q.trim(), cat = C.goodsOf(g.cat), spec = C.studioSpec(q), ref = modelPanel('g-models',q), known = ref, here = C.GROUPS.find(x => x.id === group);
     if (document.activeElement !== $('g-text')) $('g-text').value = g.q;
     if (document.activeElement !== $('g-max')) $('g-max').value = g.max ? g.max / 10000 : '';
     $('g-text').placeholder = cat.terms ? cat.terms[0] : here ? C.goodsOf(here.kinds[0]).terms[0] : '바이올린';
     $('g-tools').hidden = group !== 'pc'; $('g-compare').hidden = !q || !!(spec && !spec.complete); $('g-cats').hidden = !here;
     $('g-title').textContent = group === 'pc' ? '부품과 기기 찾기' : '물건 찾기'; $('g-title').className = group === 'pc' ? '' : 'sr';
     $('g-cats').innerHTML = here ? here.kinds.map(k => `<li><button type="button" data-goods-cat="${k}" aria-pressed="${k === g.cat}">${iconOrb(k)}<span>${C.goodsOf(k).name}</span></button></li>`).join('') : '';
-    $('g-terms').innerHTML = !spec && cat.terms ? `<p class="kind">${cat.name} 예시</p><div class="chips">${((cat.id==='desk' ? ['맥 스튜디오'] : []).concat(cat.terms)).map(t => `<button type="button" data-goods-term="${t}" aria-pressed="${t === q}">${t}</button>`).join('')}</div>` : '';
+    const suggestions = {it:['아이폰','갤럭시 S25','아이패드','에어팟','애플워치','PS5'],pc:['맥북','맥미니','맥 스튜디오','라이젠','RTX 4060','삼성 스마트모니터'],elec:['로보락','LG 스탠바이미']};
+    $('g-terms').innerHTML = !q && !g.cat && suggestions[group] ? `<p class="kind">사양별 시세 보기</p><div class="chips">${suggestions[group].map(t=>`<button type="button" data-goods-term="${t}">${t}</button>`).join('')}</div>` : !spec && !ref && cat.terms ? `<p class="kind">${cat.name} 예시</p><div class="chips">${((cat.id==='desk' ? ['맥 스튜디오'] : []).concat(cat.terms)).map(t => `<button type="button" data-goods-term="${t}" aria-pressed="${t === q}">${t}</button>`).join('')}</div>` : '';
     const range = known && C.dealRange(known.price, false, g.max);
     $('g-go').innerHTML = q ? `<p>${esc(q)}${g.max ? `, ${won(g.max)} 이하` : ''}</p><div class="shops">${shopLinks(q, C.goodsRange(g.max))}</div>` : '';
     $('g-shops').innerHTML = !q ? `<p class="note">${here && !g.cat ? '구슬을 누르면 예시가 나옵니다.' : '이름을 적거나 예시를 누르면 검색 버튼이 나옵니다.'}</p>`
-      : `${known ? `<p class="kind">꿀매물만, ${won(range.max)} 이하</p><div class="shops">${shopLinks(q, range)}</div><p class="note">${known.date}에 매물 ${known.count}개로 확인한 시세 ${won(known.price)}을 기준으로 했습니다.${oldNote(known.date)}</p>` : ''}
+      : `${known ? `<p class="kind">꿀매물만, ${won(range.max)} 이하</p><div class="shops">${shopLinks(q, range)}</div><p class="note">${known.date} 기준 ${known.part ? '부품 참고가' : '매물 '+known.count+'건의 중위값'} ${won(known.price)}을 기준으로 했습니다.${oldNote(known.date)}</p>` : ''}
         ${g.max || known ? '<p class="note">당근에서 더 비싼 물건이 보이면 당근 화면의 가격 칸에 같은 금액을 넣으세요.</p>' : ''}
         <button type="button" class="btn plain wide" data-copy="${esc(q)}">검색어 복사 (앱의 키워드 알림에 쓰기)</button>`;
     $('g-tips').innerHTML = `<h2>${cat.id ? `${cat.name}, 살` : '살'} 때 확인할 것</h2><ul class="tips">${cat.checks.map(t => `<li>${t}</li>`).join('')}</ul>
@@ -318,6 +322,36 @@
       ${results.sure ? '' : `<p class="note">${C.MIN_COUNT}개 이상 모이면 시세를 정하고 꿀매물인지 알려 드립니다.</p>`}<p class="note">다른 사이트의 검색 화면도 이어서 붙여넣으면 합쳐서 다시 계산합니다.</p><button type="button" class="btn plain" data-again>모은 매물 비우기</button></div>
       <ul class="offers">${results.list.map((i, n) => `<li><span class="t">${esc(i.title)}</span><span><span class="p">${won(i.price)}</span><span class="tag ${i.tag}">${TAG[i.tag](i)}</span></span>
         ${pick ? `<button type="button" class="btn plain" data-pick="${n}" aria-label="${esc(i.title)} 찜하기">찜</button>` : ''}</li>`).join('')}</ul>${dropped}`;
+  }
+
+  function compareGoods(q,g,items) {
+    const key = C.goodsKey(q), row = quoteFor(q), spec = C.studioSpec(q);
+    const {groups,missing} = C.splitModels(items,g.cat);
+    const strict = ['phone','tablet'].includes(g.cat) || /맥북|macbook|맥\s*미니|mac\s*mini/i.test(q);
+    const querySpec = C.variant(q,g.cat);
+    const broad = groups.size && !row && (!querySpec || !groups.has(querySpec));
+    if (!spec && (broad || groups.size>1 || (missing.length && (groups.size || strict)))) {
+      const html = [...groups].map(([name,group])=>{
+        const r=C.judge(group);
+        const values=r.list.map(i=>i.price);
+        return `<details class="market"><summary>${esc(name)} · ${r.count}건<br>${r.enough ? '중위값 '+won(r.median) : '자료 부족'}</summary>
+          <p class="note">최저 ${won(values[0])} ~ 최고 ${won(values.at(-1))}</p>
+          ${r.enough ? `<label class="field">매물 가격 (만 원)<input type="number" min="0" step="any" inputmode="decimal" data-price="${r.median}" data-label="중위값"></label><output aria-live="polite"></output>` : ''}
+          ${r.list.map(i=>`<p>${esc(i.title)} · ${won(i.price)} ${r.enough ? '· '+TAG[i.tag](i) : ''}</p>`).join('')}</details>`;
+      }).join('');
+      const skip = items.length - [...groups.values()].reduce((sum,v)=>sum+v.length,0);
+      return `<p class="note">사양별로 5건부터 시세를 표시합니다. ${skip ? '제목에서 사양을 확인하기 어렵거나 조건이 다른 매물 '+skip+'건은 뺐습니다.' : '다른 장터의 매물도 이어서 붙여넣을 수 있습니다.'}</p>${html}<button class="btn plain" data-again>모은 매물 비우기</button>`;
+    }
+    if (!spec && !row && !groups.size && missing.length && !/\d/.test(q) && ['fridge','wash','monitor','tv','desk','laptop','part','watch','aircon'].includes(g.cat)) {
+      return '<p class="note">같은 사양인지 확인하기 어렵습니다. 검색어에 모델 번호나 용량을 넣고 다시 비교하세요.</p><button type="button" class="btn plain" data-again>모은 매물 비우기</button>';
+    }
+    const r = C.judge(items,g.price[key]?.price || row?.price);
+    if (r.enough) {
+      const values=r.list.map(i=>i.price);
+      g.price[key]={price:r.median,count:r.count,date:new Date().toLocaleDateString('sv'),min:values[0],max:values.at(-1),model:q,cat:g.cat};
+      keepGoods(); renderFind();
+    }
+    return resultHtml(r,esc(q),false);
   }
 
   function renderDetail() {
@@ -420,9 +454,10 @@
     if (e.target.closest('#g-go a, #g-shops a')) { keepGoods(); setTimeout(renderFind); return; }
     const b = e.target.closest('button'); if (!b) return;
     const d = b.dataset;
-    if (d.studio) {
-      if (view === 'home') { $('h-text').value = ''; $('h-models').hidden = true; jump({q:d.studio,cat:'desk',max:0}); }
-      else { setGoods({q:d.studio,cat:'desk'}); $('g-models').scrollIntoView({block:'nearest'}); }
+    if (d.model) {
+      if (view === 'home') { $('h-text').value = ''; $('h-models').hidden = true; jump({q:d.model,cat:d.category,max:0}); }
+      else if (group !== C.groupOf(d.category)) jump({q:d.model,cat:d.category,max:S.goods.max});
+      else { setGoods({q:d.model,cat:d.category}); $('g-models').scrollIntoView({block:'nearest'}); }
       return;
     }
     if (b.id === 'peek') { $(`${view}-result`).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); return; }
@@ -458,18 +493,15 @@
       $('d-result').innerHTML = resultHtml(results);
     }
     else if (d.goodsCat) setGoods(S.goods.cat === d.goodsCat ? { cat: '' } : { cat: d.goodsCat, q: C.keepName(S.goods.q, d.goodsCat) });
-    else if (d.goodsTerm) setGoods({ q: d.goodsTerm });
+    else if (d.goodsTerm) setGoods({ q: d.goodsTerm, cat:C.guessGoods(d.goodsTerm) || S.goods.cat });
     else if (d.goodsOpen) jump(S.goods.list[+d.goodsOpen]);
     else if (d.goodsDrop) { const [x] = S.goods.list.splice(+d.goodsDrop, 1); delete S.goods.price[C.goodsKey(x.q)]; save(); render(); }
     else if ('goodsJudge' in d) {
-      const g = S.goods, q = g.q.trim(), key = C.goodsKey(q);
+      const g = S.goods, q = g.q.trim();
       if (!q) { toast('위에 물건 이름을 먼저 적어 주세요.'); $('g-text').focus(); return; }
-      const read = C.parseListings($('g-paste').value, 'any', C.goodsItem(q, g.cat)); goodsPool = C.mergeListings(goodsPool, read);
-      const row = C.studioSpec(q)?.complete ? C.studioOptions(q)[0] : null;
-      const r = C.judge(goodsPool, g.price[key]?.price || row?.price);
-      if (read.length) $('g-paste').value = '';
-      if (r.enough) { g.price[key] = { price: r.median, count: r.count, date: new Date().toLocaleDateString('sv') }; keepGoods(); renderFind(); }
-      $('g-result').innerHTML = resultHtml(r, esc(q), false);
+      const read = C.parseListings($('g-paste').value, 'any', C.comparisonItem(q, g.cat)); goodsPool = C.mergeListings(goodsPool, read);
+      if (read.length && (/\d/.test(q) || goodsPool.some(i=>!i.why && C.variant(i.title,g.cat)))) $('g-paste').value = '';
+      $('g-result').innerHTML = compareGoods(q,g,goodsPool);
     }
     else if ('again' in d) { if (b.closest('#g-result')) { goodsPool = []; $('g-result').innerHTML = ''; $('g-paste').focus(); } else { pool = []; results = null; $('d-result').innerHTML = ''; $('d-paste').focus(); } }
     else if (d.pick) take(openSlot, results.list[+d.pick]);
@@ -499,12 +531,11 @@
   });
   document.addEventListener('input', e => {
     const t = e.target;
-    if (t.id === 'h-text') studioPanel('h-models',t.value);
-    else if (t.id === 'studio-ask') {
-      const price = +t.value*10000, q = S.goods.q.trim(), row = C.studioOptions(q)[0];
-      const p = S.goods.price[C.goodsKey(q)] || row;
-      const delta = Math.round(price - p.price);
-      $('studio-gap').textContent = price > 0 ? delta ? `중위값보다 ${won(Math.abs(delta))} (${Math.abs(delta/p.price*100).toFixed(1)}%) ${delta<0?'저렴':'비쌈'}` : '중위값과 같습니다.' : '';
+    if (t.id === 'h-text') modelPanel('h-models',t.value);
+    else if (t.matches('input[data-price]')) {
+      const price = +t.value*10000, mid = +t.dataset.price, label = t.dataset.label;
+      const delta = Math.round(price - mid);
+      t.closest('label').nextElementSibling.textContent = price > 0 ? delta ? `${label}보다 ${won(Math.abs(delta))} (${Math.abs(delta/mid*100).toFixed(1)}%) ${delta<0?'저렴':'비쌈'}` : `${label}과 같습니다.` : '';
     }
     else if (t.id === 'd-paste') pasted = t.value;
     else if (t.id === 'g-text') setGoods({ q: t.value, cat: C.guessGoods(t.value) || S.goods.cat });
